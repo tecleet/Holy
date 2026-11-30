@@ -156,7 +156,22 @@ function main() {
     assert(amCount >= 28, `JDG 5 Amharic appears truncated (found only ${amCount} verses)`);
   }
 
-  // 3b. Verify 2MEQ ch1 & 3MEQ ch1 aligned cleanly without chapter-ID regex leaks
+  // 3b. Verify 1MEQ, 2MEQ, 3MEQ, BAR, LJE, and MAN completeness
+  if (isFull) {
+    const meq1Ch1 = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "books/1MEQ/1.json"), "utf8"));
+    assert(meq1Ch1.verses.some((v) => Boolean(v.en)), "1MEQ ch 1 missing Wikisource EN translation");
+    const man1 = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "books/MAN/1.json"), "utf8"));
+    assert(
+      man1.verses.some((v) => Boolean(v.gez)) &&
+        man1.verses.some((v) => Boolean(v.am)) &&
+        man1.verses.some((v) => Boolean(v.en)),
+      "MAN (Prayer of Manasseh) must be trilingual (GEZ + AM + EN)"
+    );
+    const bar1 = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "books/BAR/1.json"), "utf8"));
+    assert(bar1.verses.some((v) => Boolean(v.gez)), "BAR ch 1 missing Ge'ez text");
+    const lje1 = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "books/LJE/1.json"), "utf8"));
+    assert(lje1.verses.some((v) => Boolean(v.gez)), "LJE ch 1 missing Ge'ez text");
+  }
   const meq2Ch1 = JSON.parse(fs.readFileSync(path.join(DATA_DIR, "books/2MEQ/1.json"), "utf8"));
   assert(meq2Ch1.verses.length === 13, `2MEQ ch 1 expected 13 verses, got ${meq2Ch1.verses.length}`);
   assert(meq2Ch1.verses[0].en?.includes("Maqabis"), `2MEQ ch 1:1 EN text mismatch: ${meq2Ch1.verses[0].en}`);
@@ -197,6 +212,7 @@ function main() {
     const gMonth = JSON.parse(fs.readFileSync(path.join(DATA_DIR, `liturgy/gitsawe/${m}.json`), "utf8"));
     const sMonth = JSON.parse(fs.readFileSync(path.join(DATA_DIR, `liturgy/senkessar/${m}.json`), "utf8"));
     assert(gMonth.days.length > 0 && sMonth.days.length > 0, `Empty month ${m} in gitsawe/senkessar`);
+    assert(sMonth.days.some((d) => Boolean(d.en)), `Missing English Senkessar in month ${m}`);
     gitsaweDays += gMonth.days.length;
     senkessarDays += sMonth.days.length;
   }

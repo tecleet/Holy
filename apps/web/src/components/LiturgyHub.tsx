@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, ExternalLink, FileText, Play } from 'lucide-react';
+import { AlertTriangle, ExternalLink, FileText, Headphones, Play } from 'lucide-react';
 import {
   ETHIOPIAN_MONTHS,
   fromGeezNumeral,
@@ -15,6 +15,7 @@ import {
   type SenkessarMonth,
   type WudaseData
 } from '@biblevdawit/core';
+import { hasDeviceSpeechVoice } from '../lib/audioTrack';
 import {
   fetchGitsaweMonth,
   fetchLiturgyCompanions,
@@ -255,8 +256,14 @@ export function LiturgyHub({
         if (active) setMisbakDays(d.days);
       } else if (module === 'gitsawe') {
         setLoadingMod('gitsawe');
-        const d = await fetchGitsaweMonth(selectedMonth);
-        if (active) setGitsawe(d);
+        const [d, mis] = await Promise.all([
+          fetchGitsaweMonth(selectedMonth),
+          misbakDays.length === 0 ? fetchMisbak366().catch(() => null) : Promise.resolve(null)
+        ]);
+        if (active) {
+          setGitsawe(d);
+          if (mis?.days) setMisbakDays(mis.days);
+        }
       } else if (module === 'senkessar') {
         setLoadingMod('senkessar');
         const d = await fetchSenkessarMonth(selectedMonth);
@@ -347,8 +354,8 @@ export function LiturgyHub({
   }, [activeWudase, wudaseCols.effectiveColumns]);
 
   const senkessarCols = useMemo(() => {
-    if (!activeSenkessar) return { effectiveColumns: ['gez', 'am'] as LangCode[], missingRequestedLangs: [] as LangCode[] };
-    const avail: LangCode[] = (['gez', 'am'] as const).filter((l) => Boolean(activeSenkessar[l]));
+    if (!activeSenkessar) return { effectiveColumns: ['gez', 'am', 'en'] as LangCode[], missingRequestedLangs: [] as LangCode[] };
+    const avail: LangCode[] = (['gez', 'am', 'en'] as const).filter((l) => Boolean(activeSenkessar[l]));
     return resolveLiturgyColumns(avail, prefs);
   }, [activeSenkessar, prefs]);
 
@@ -543,25 +550,66 @@ export function LiturgyHub({
                   )}
                 </div>
 
-                {activeWudase.audioUrl && (
-                  <button
-                    type="button"
-                    className="toolbar-btn is-active px-3.5"
-                    onClick={() =>
-                      onPlayAudio({
-                        kind: 'direct',
-                        url: activeWudase.audioUrl!,
-                        title: toReadableHeading(activeWudase.title.en ?? activeWudase.id),
-                        lang: 'gez',
-                        tier: activeWudase.audioTier ?? 'human',
-                        provider: 'tecleet/wudasemariam'
-                      })
-                    }
-                  >
-                    <Play className="h-4 w-4" aria-hidden="true" />
-                    <span>Play Audio</span>
-                  </button>
-                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {(activeWudase.content.en || (activeWudase.content.am && hasDeviceSpeechVoice('am'))) && (
+                    <button
+                      type="button"
+                      className="toolbar-btn is-active px-3.5 text-xs"
+                      onClick={() => {
+                        const enLines = activeWudase.content.en
+                          ? activeWudase.content.en.split('\n').filter(Boolean)
+                          : [];
+                        const amLines = activeWudase.content.am
+                          ? activeWudase.content.am.split('\n').filter(Boolean)
+                          : [];
+                        const wantAm =
+                          prefs.audioLang === 'am' &&
+                          amLines.length > 0 &&
+                          (hasDeviceSpeechVoice('am') || enLines.length === 0);
+                        onPlayAudio({
+                          kind: 'tts',
+                          title: toReadableHeading(activeWudase.title.en ?? activeWudase.id),
+                          lang: wantAm ? 'am' : 'en',
+                          chunks: wantAm ? amLines : enLines,
+                          fallbackEnChunks: enLines,
+                          provider: 'Weddase Read-Aloud'
+                        });
+                      }}
+                    >
+                      <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        Read Aloud (
+                        {prefs.audioLang === 'am' &&
+                        activeWudase.content.am &&
+                        hasDeviceSpeechVoice('am')
+                          ? 'AM'
+                          : activeWudase.content.en
+                            ? 'EN'
+                            : 'AM'}
+                        )
+                      </span>
+                    </button>
+                  )}
+                  {activeWudase.audioUrl && (
+                    <button
+                      type="button"
+                      className="toolbar-btn px-3 text-xs"
+                      onClick={() =>
+                        onPlayAudio({
+                          kind: 'direct',
+                          url: activeWudase.audioUrl!,
+                          title: `${toReadableHeading(activeWudase.title.en ?? activeWudase.id)} (Mezmur / Begena)`,
+                          lang: 'gez',
+                          tier: activeWudase.audioTier ?? 'human',
+                          provider: 'tecleet/wudasemariam'
+                        })
+                      }
+                    >
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{activeWudase.id === 'daily' || !activeWudase.audioUrl.includes('mezmur') ? 'Play Begena' : 'Play Hymn'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {renderMissingLangBanner(
@@ -641,21 +689,42 @@ export function LiturgyHub({
               {activeWudase.zemaLinks && activeWudase.zemaLinks.length > 0 && (
                 <div className="border-t border-[var(--border-subtle)] pt-3 space-y-1.5">
                   <p className="text-xs font-semibold text-[var(--text-secondary)]">
-                    Traditional Zema Chants (Legacy .wma format — external EOTC archive)
+                    Traditional EOTC Zema Chants ({activeWudase.zemaLinks.length} recordings — external EOTC archive)
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {activeWudase.zemaLinks.map((z) => (
-                      <a
-                        key={z.url}
-                        href={z.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="toolbar-btn text-xs px-2.5"
-                      >
-                        <span>{z.label} (WMA)</span>
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
-                    ))}
+                    {activeWudase.zemaLinks.map((z) =>
+                      !z.needsTranscode ? (
+                        <button
+                          key={z.url}
+                          type="button"
+                          className="toolbar-btn text-xs px-2.5"
+                          onClick={() =>
+                            onPlayAudio({
+                              kind: 'direct',
+                              url: z.url,
+                              title: `${toReadableHeading(activeWudase.title.en ?? activeWudase.id)} — ${z.label}`,
+                              lang: 'gez',
+                              tier: 'human',
+                              provider: 'ethiopianorthodox.org'
+                            })
+                          }
+                        >
+                          <Play className="h-3 w-3" aria-hidden="true" />
+                          <span>{z.label}</span>
+                        </button>
+                      ) : (
+                        <a
+                          key={z.url}
+                          href={z.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="toolbar-btn text-xs px-2.5"
+                        >
+                          <span>{z.label} (WMA)</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      )
+                    )}
                   </div>
                 </div>
               )}
@@ -739,12 +808,44 @@ export function LiturgyHub({
       {module === 'gitsawe' && (
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">
-              Gitsawe — {ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} {selectedDay}
-            </h2>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-              Ge&apos;ez &amp; Amharic lectionary
-            </span>
+            <div>
+              <h2 className="text-lg font-bold">
+                Gitsawe — {ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} {selectedDay}
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Ge&apos;ez &amp; Amharic daily lectionary
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {activeMisbak?.audioUrl && !activeMisbak.needsTranscode && (
+                <button
+                  type="button"
+                  className="toolbar-btn is-active text-xs px-3"
+                  onClick={() =>
+                    onPlayAudio({
+                      kind: 'direct',
+                      url: activeMisbak.audioUrl!,
+                      title: `Misbak Chant — ${activeMisbak.ethiopianMonth} ${activeMisbak.ethiopianDay}`,
+                      lang: 'gez',
+                      tier: 'human',
+                      provider: 'ethiopianorthodox.org'
+                    })
+                  }
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Play Daily Misbak Chant</span>
+                </button>
+              )}
+              {activeMisbak?.psalmRef && (
+                <button
+                  type="button"
+                  className="toolbar-btn text-xs px-3"
+                  onClick={() => onJumpPsalmRef(activeMisbak.psalmRef!)}
+                >
+                  Open {activeMisbak.psalmRef}
+                </button>
+              )}
+            </div>
           </div>
           {activeGitsawe ? (
             <div className="space-y-3 reading-surface">
@@ -786,37 +887,78 @@ export function LiturgyHub({
       {module === 'senkessar' && (
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">
-              Senkessar — {ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} {selectedDay}
-            </h2>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-              Ge&apos;ez &amp; Amharic
-            </span>
+            <div>
+              <h2 className="text-lg font-bold">
+                Senkessar — {ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} {selectedDay}
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Trilingual Synaxarium · Ge&apos;ez · Amharic · English
+              </p>
+            </div>
+            {activeSenkessar && (activeSenkessar.en || (activeSenkessar.am && hasDeviceSpeechVoice('am'))) && (
+              <button
+                type="button"
+                className="toolbar-btn is-active text-xs px-3.5"
+                onClick={() => {
+                  const enLines = activeSenkessar.en ? activeSenkessar.en.split('\n\n').filter(Boolean) : [];
+                  const amLines = activeSenkessar.am ? activeSenkessar.am.split('\n\n').filter(Boolean) : [];
+                  const wantAm =
+                    prefs.audioLang === 'am' &&
+                    amLines.length > 0 &&
+                    (hasDeviceSpeechVoice('am') || enLines.length === 0);
+                  onPlayAudio({
+                    kind: 'tts',
+                    title: `Senkessar — ${ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} ${selectedDay}`,
+                    lang: wantAm ? 'am' : 'en',
+                    chunks: wantAm ? amLines : enLines,
+                    fallbackEnChunks: enLines,
+                    provider: 'Synaxarium Read-Aloud'
+                  });
+                }}
+              >
+                <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  Listen (Read Aloud{' '}
+                  {prefs.audioLang === 'am' && activeSenkessar.am && hasDeviceSpeechVoice('am') ? 'AM' : 'EN'})
+                </span>
+              </button>
+            )}
           </div>
           {activeSenkessar ? (
             <>
               {renderMissingLangBanner(
                 senkessarCols.missingRequestedLangs,
-                (['gez', 'am'] as const).filter((l) => Boolean(activeSenkessar[l]))
+                (['gez', 'am', 'en'] as const).filter((l) => Boolean(activeSenkessar[l]))
               )}
               <div
                 className="reading-surface verse-columns items-start"
-                data-cols={String(Math.min(2, Math.max(1, senkessarCols.effectiveColumns.length)))}
+                data-cols={String(Math.min(3, Math.max(1, senkessarCols.effectiveColumns.length)))}
               >
                 {senkessarCols.effectiveColumns.map((lang) => {
-                  const text = lang === 'gez' ? activeSenkessar.gez : activeSenkessar.am;
+                  const text =
+                    lang === 'gez'
+                      ? activeSenkessar.gez
+                      : lang === 'am'
+                        ? activeSenkessar.am
+                        : activeSenkessar.en;
                   if (!text) return null;
                   return (
                     <div
                       key={lang}
                       lang={lang}
-                      className={`${lang === 'gez' ? 'script-gez' : 'script-am'} space-y-2`}
+                      className={`${
+                        lang === 'gez' ? 'script-gez' : lang === 'am' ? 'script-am' : 'script-en'
+                      } space-y-2`}
                     >
                       <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                        {lang === 'gez' ? "Ge'ez (ግዕዝ)" : 'Amharic (አማርኛ)'}
+                        {lang === 'gez'
+                          ? "Ge'ez (ግዕዝ)"
+                          : lang === 'am'
+                            ? 'Amharic (አማርኛ)'
+                            : 'English (Synaxarium)'}
                       </h3>
                       {text.split('\n\n').map((p, i) => (
-                        <p key={i}>{wrapEthiopicPunct(p)}</p>
+                        <p key={i}>{lang === 'en' ? p : wrapEthiopicPunct(p)}</p>
                       ))}
                     </div>
                   );
@@ -867,9 +1009,29 @@ export function LiturgyHub({
                       : ''}
                   </p>
                 </div>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-                  Ge&apos;ez &amp; Amharic
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeSeatatHour.am && hasDeviceSpeechVoice('am') && (
+                    <button
+                      type="button"
+                      className="toolbar-btn is-active text-xs px-3"
+                      onClick={() =>
+                        onPlayAudio({
+                          kind: 'tts',
+                          title: `Seatat — ${activeSeatatHour.title.en ?? activeSeatatHour.id}`,
+                          lang: 'am',
+                          chunks: activeSeatatHour.am!.split('\n\n').filter(Boolean),
+                          provider: 'Seatat Read-Aloud'
+                        })
+                      }
+                    >
+                      <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Read Office Aloud (AM)</span>
+                    </button>
+                  )}
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                    Ge&apos;ez &amp; Amharic
+                  </span>
+                </div>
               </div>
               {renderMissingLangBanner(
                 seatatCols.missingRequestedLangs,

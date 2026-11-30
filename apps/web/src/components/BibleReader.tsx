@@ -488,6 +488,7 @@ export function BibleReader({
                 title: `${bookMeta?.titles.en ?? canonId} ${chapter}`
               })
             }
+            title={audioInfo.fallbackNotice ?? `Listen (${audioInfo.buttonLabel})`}
           >
             <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Listen ({audioInfo.buttonLabel})</span>

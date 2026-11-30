@@ -55,10 +55,9 @@ HTTP_ASSETS = [
         "ia/book_jubilees_librivox_files.json",
         "https://archive.org/metadata/book_jubilees_2108_librivox/files",
     ),
-    (
-        "ia/bookofenoch_201912_files.json",
-        "https://archive.org/metadata/bookofenoch_201912/files",
-    ),
+    ("ia/bookofenoch_201912_files.json", "https://archive.org/metadata/bookofenoch_201912/files"),
+    ("ia/1clement_2610_files.json", "https://archive.org/metadata/thefirstepistleofclementtothecorinthian_2610_librivox/files"),
+    ("wikisource/1_meqabyan.json", "https://en.wikisource.org/w/api.php?action=parse&page=Translation:1_Meqabyan&prop=text&format=json"),
     ("pseudepigrapha/enoch.htm", "https://www.pseudepigrapha.com/pseudepigrapha/enoch.htm"),
     ("fathers/1clement.htm", "https://www.newadvent.org/fathers/1010.htm"),
     ("ecw/didascalia.html", "https://www.earlychristianwritings.com/text/didascalia.html"),
@@ -71,7 +70,19 @@ HTTP_ASSETS = [
     ("eotc/wudasemarzema.html", "https://www.ethiopianorthodox.org/amharic/yeqolotbet/wudasemarzema.html"),
     ("tau/biblia.html", "https://www.tau.ac.il/~hacohen/Biblia.html"),
     ("tau/ntbiblia.html", "https://www.tau.ac.il/~hacohen/NTBiblia.html"),
+    ("tau/epj.html", "https://www.tau.ac.il/~hacohen/Apocryphi/EpJ.html"),
 ]
+
+for ch in range(1, 6):
+    HTTP_ASSETS.append(("tau/bar_" + str(ch) + ".html", f"https://www.tau.ac.il/~hacohen/Apocryphi/Bar%20{ch}.html"))
+for ch in range(1, 41):
+    HTTP_ASSETS.append(("tau/exodus_" + str(ch) + ".html", f"https://www.tau.ac.il/~hacohen/Octateuch/Exodus%20{ch}.html"))
+for ch in range(1, 23):
+    if ch == 3:
+        HTTP_ASSETS.append(("tau/reg3_3a.html", "https://www.tau.ac.il/~hacohen/Regum/RegIII%203a.html"))
+        HTTP_ASSETS.append(("tau/reg3_3b.html", "https://www.tau.ac.il/~hacohen/Regum/RegIII%203b.html"))
+    else:
+        HTTP_ASSETS.append(("tau/reg3_" + str(ch) + ".html", f"https://www.tau.ac.il/~hacohen/Regum/RegIII%20{ch}.html"))
 
 for ch in range(1, 51):
     HTTP_ASSETS.append(
