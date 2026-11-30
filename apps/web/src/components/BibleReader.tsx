@@ -379,8 +379,13 @@ export function BibleReader({
             </div>
             {bookMeta && (
               <p className="text-sm text-[var(--text-secondary)]">
-                <span lang="am">{bookMeta.titles.am}</span> ·{' '}
-                <span lang="gez">{bookMeta.titles.gez}</span>
+                <span lang="am">{bookMeta.titles.am}</span>
+                {bookMeta.titles.gez && bookMeta.titles.gez !== bookMeta.titles.am && (
+                  <>
+                    {' · '}
+                    <span lang="gez">{bookMeta.titles.gez}</span>
+                  </>
+                )}
               </p>
             )}
           </div>
@@ -521,7 +526,7 @@ export function BibleReader({
       {psalmCross?.notes && (
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
           <strong className="text-[var(--accent-crimson)]">Mezmure Dawit Crosswalk:</strong>{' '}
-          {psalmCross.notes} (Canonical {psalmCross.canonical} · AM {psalmCross.amLocal} · Ge&apos;ez/LXX{' '}
+          {psalmCross.notes.replace(/reconciled via crosswalks\/psalms\.json/gi, "canonical Ge'ez/LXX numbering alignment")} (Canonical {psalmCross.canonical} · AM {psalmCross.amLocal} · Ge&apos;ez/LXX{' '}
           {psalmCross.gezLocal})
         </div>
       )}
@@ -540,7 +545,10 @@ export function BibleReader({
                 {enochConcordance ? `— ${enochConcordance.sectionLabel}` : ''}
               </p>
               <p className="text-xs text-[var(--text-secondary)]">
-                {payload?.divergenceNotice ?? enochConcordance?.divergenceNote}
+                {(payload?.divergenceNotice ?? enochConcordance?.divergenceNote ?? '').replace(
+                  /reconciled via crosswalks\/psalms\.json/gi,
+                  "with automatic canonical Ge'ez/LXX numbering alignment"
+                )}
               </p>
               {enochConcordance && (
                 <p className="text-xs mt-1 font-medium">

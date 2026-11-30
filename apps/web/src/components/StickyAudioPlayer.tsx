@@ -145,6 +145,9 @@ export function StickyAudioPlayer({
 
     if (activeTrack?.url && activeTrack.tier !== 'none') {
       if (audio.src !== activeTrack.url) {
+        audio.pause();
+        setCurrentTime(0);
+        setDuration(0);
         audio.src = activeTrack.url;
       }
       audio.playbackRate = prefs.audioRate;
@@ -401,6 +404,27 @@ export function StickyAudioPlayer({
             </div>
           </div>
 
+          {activeTrack?.url && (
+            <div className="flex-1 min-w-[8rem] max-w-md hidden md:flex items-center gap-2 px-1">
+              <input
+                type="range"
+                aria-label="Seek audio position"
+                min={0}
+                max={Math.max(1, Math.floor(duration || 0))}
+                step={1}
+                value={Math.min(Math.floor(currentTime), Math.max(1, Math.floor(duration || 0)))}
+                onChange={(e) => {
+                  const audio = audioRef.current;
+                  if (!audio) return;
+                  const target = (activeTrack.startSec ?? 0) + Number.parseFloat(e.target.value);
+                  audio.currentTime = target;
+                  setCurrentTime(Math.max(0, target - (activeTrack.startSec ?? 0)));
+                }}
+                className="w-full accent-[var(--accent-crimson)] cursor-pointer"
+              />
+            </div>
+          )}
+
           <div className="flex items-center gap-1.5">
             {request.kind === 'chapter' && (
               <button
@@ -530,6 +554,27 @@ export function StickyAudioPlayer({
         )}
 
         {audioError && <p className="text-xs text-[var(--rubric-red)]">{audioError}</p>}
+
+        {activeTrack?.url && (
+          <div className="flex md:hidden items-center gap-2">
+            <input
+              type="range"
+              aria-label="Seek audio position mobile"
+              min={0}
+              max={Math.max(1, Math.floor(duration || 0))}
+              step={1}
+              value={Math.min(Math.floor(currentTime), Math.max(1, Math.floor(duration || 0)))}
+              onChange={(e) => {
+                const audio = audioRef.current;
+                if (!audio) return;
+                const target = (activeTrack.startSec ?? 0) + Number.parseFloat(e.target.value);
+                audio.currentTime = target;
+                setCurrentTime(Math.max(0, target - (activeTrack.startSec ?? 0)));
+              }}
+              className="w-full accent-[var(--accent-crimson)] cursor-pointer"
+            />
+          </div>
+        )}
 
         {/* Expanded Audio Controls: Speed, Sleep Timer, Continuous Play, Begena Ambient */}
         {expanded && (

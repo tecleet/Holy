@@ -317,6 +317,7 @@ export function App() {
             month={liturgyTarget.month}
             day={liturgyTarget.day}
             prefs={prefs}
+            onChangeDisplayMode={(displayMode) => updatePrefs({ displayMode })}
             onChangeModule={(module) => setLiturgyTarget((s) => ({ ...s, module }))}
             onJumpPsalmRef={handleJumpPsalmRef}
             onPlayAudio={(req) => setAudioRequest(req)}
@@ -331,6 +332,7 @@ export function App() {
           <OfflineSyncView
             manifest={manifest}
             syncUser={syncUser}
+            onBack={() => setActiveTab('today')}
             onAnnounce={announce}
           />
         )}

@@ -11,6 +11,12 @@ ios/App/build/
 ios/App/.build/
 *.apk
 *.aab
+*.ipa
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+android/keystore.properties
 *.tsbuildinfo
 google-services.json
 GoogleService-Info.plist

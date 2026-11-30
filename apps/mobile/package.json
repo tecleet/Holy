@@ -18,7 +18,9 @@
     "sync:corpus": "node scripts/sync-starter-corpus.mjs",
     "cap:sync": "node scripts/sync-starter-corpus.mjs && npx cap sync",
     "android:debug": "node scripts/build-android.mjs assembleDebug",
-    "android:release": "node scripts/build-android.mjs bundleRelease"
+    "android:release": "node scripts/build-android.mjs bundleRelease",
+    "android:release:apk": "node scripts/build-android.mjs assembleRelease",
+    "android:keystore": "node scripts/setup-android-keystore.mjs"
   },
   "dependencies": {
     "@biblevdawit/core": "*",

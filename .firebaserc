@@ -1,5 +1,18 @@
 {
   "projects": {
     "default": "holygod-a37e3"
-  }
+  },
+  "targets": {
+    "holygod-a37e3": {
+      "hosting": {
+        "primary": [
+          "holy"
+        ],
+        "secondary": [
+          "holygod-a37e3"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

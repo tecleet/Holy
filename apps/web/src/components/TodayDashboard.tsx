@@ -108,8 +108,10 @@ export function TodayDashboard({
 
   const gitsaweReadings = useMemo(() => {
     if (!gitsaweDay?.readings) return [];
-    return Object.entries(gitsaweDay.readings).slice(0, 3);
+    return Object.entries(gitsaweDay.readings).slice(0, 2);
   }, [gitsaweDay]);
+
+  const senkessarExcerpt = senkessarPreview.replace(/፡(?=[^\s])/g, '፡\u200B');
 
   return (
     <div className="space-y-6">
@@ -338,7 +340,7 @@ export function TodayDashboard({
             {misbakDay && (
               <blockquote
                 lang="gez"
-                className={`text-sm script-gez rounded-xl bg-[var(--bg-surface)] p-2.5 border-s-4 border-[var(--accent-crimson)] ${
+                className={`w-full text-sm script-gez !max-w-none rounded-xl bg-[var(--bg-surface)] p-3 border-s-4 border-[var(--accent-crimson)] ${
                   prefs.rubricRed ? 'text-[var(--text-primary)]' : ''
                 }`}
               >
@@ -348,16 +350,16 @@ export function TodayDashboard({
               </blockquote>
             )}
             {gitsaweDay?.commemoration && (
-              <p className="text-xs text-[var(--text-secondary)]" lang="am">
+              <p className="text-xs text-[var(--text-secondary)] line-clamp-2" lang="am">
                 <strong className="text-[var(--rubric-red)]">Commemoration:</strong>{' '}
-                {gitsaweDay.commemoration}
+                {gitsaweDay.commemoration.replace(/፡(?=[^\s])/g, '፡\u200B')}
               </p>
             )}
             {gitsaweReadings.length > 0 && (
-              <ul className="text-xs text-[var(--text-secondary)] space-y-0.5" lang="gez">
+              <ul className="text-xs text-[var(--text-secondary)] space-y-1" lang="gez">
                 {gitsaweReadings.map(([k, v]) => (
                   <li key={k} className="truncate">
-                    <strong>{k}:</strong> {v}
+                    <strong>{k}:</strong> {v.replace(/፡(?=[^\s])/g, '፡\u200B')}
                   </li>
                 ))}
               </ul>
@@ -421,8 +423,8 @@ export function TodayDashboard({
               </div>
             )}
             <p className="text-sm script-am text-[var(--text-secondary)]" lang="am">
-              {senkessarPreview || 'Loading daily Ethiopian Synaxarium readings…'}
-              {senkessarPreview ? '…' : ''}
+              {senkessarExcerpt || 'Loading daily Ethiopian Synaxarium readings…'}
+              {senkessarExcerpt ? '…' : ''}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 pt-1">

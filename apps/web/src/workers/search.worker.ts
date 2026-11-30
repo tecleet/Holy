@@ -19,6 +19,7 @@ interface IndexedRow extends SearchEntry {
 }
 
 const loadedShards = new Set<string>();
+const inflightShards = new Map<string, Promise<void>>();
 const indexedRows: IndexedRow[] = [];
 let manifestPromise: Promise<SearchManifest> | null = null;
 let workerNativeFallback = false;
@@ -42,21 +43,36 @@ async function ensureLangShardsLoaded(langs: LangCode[]): Promise<void> {
 
   let loadedCount = 0;
   for (const shardMeta of targetShards) {
-    const res = await fetchDataWithFallback(shardMeta.path.replace(/^\/+/, ''), {
-      nativeFallback: workerNativeFallback
-    });
-    if (res.ok) {
-      const shard = await parseJsonResponse<SearchShard>(res, shardMeta.path);
-      for (const entry of shard.entries) {
-        const normLower = normalizeEthiopic(entry.normalized || entry.text).toLowerCase();
-        indexedRows.push({
-          ...entry,
-          lang: shard.lang,
-          normLower
-        });
-      }
-      loadedShards.add(shardMeta.id);
+    if (loadedShards.has(shardMeta.id)) {
+      loadedCount++;
+      continue;
     }
+    let pending = inflightShards.get(shardMeta.id);
+    if (!pending) {
+      pending = (async () => {
+        const res = await fetchDataWithFallback(shardMeta.path.replace(/^\/+/, ''), {
+          nativeFallback: workerNativeFallback
+        });
+        if (res.ok) {
+          const shard = await parseJsonResponse<SearchShard>(res, shardMeta.path);
+          if (!loadedShards.has(shardMeta.id)) {
+            for (const entry of shard.entries) {
+              const normLower = normalizeEthiopic(entry.normalized || entry.text).toLowerCase();
+              indexedRows.push({
+                ...entry,
+                lang: shard.lang,
+                normLower
+              });
+            }
+            loadedShards.add(shardMeta.id);
+          }
+        }
+      })().finally(() => {
+        inflightShards.delete(shardMeta.id);
+      });
+      inflightShards.set(shardMeta.id, pending);
+    }
+    await pending;
     loadedCount++;
     self.postMessage({
       type: 'progress',

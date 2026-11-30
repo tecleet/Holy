@@ -20,6 +20,7 @@ import {
 interface OfflineSyncViewProps {
   manifest: Manifest | null;
   syncUser: SyncUserSummary | null;
+  onBack?: () => void;
   onAnnounce: (msg: string) => void;
 }
 
@@ -28,13 +29,13 @@ const PACK_CARDS: Array<{ id: PackId; title: string; subtitle: string; estSize: 
     id: 'dawit',
     title: 'Mezmure Dawit (Psalms 1–151)',
     subtitle: 'All 150 canonical Psalms + Psalm 151 + Ge’ez/LXX crosswalk for instant offline prayer.',
-    estSize: '~2.2 MB'
+    estSize: '~1.4 MB'
   },
   {
     id: 'liturgy',
     title: 'Daily Prayers & Liturgy Pack',
     subtitle: 'Weddase Maryam, 366 Misbak, Seatat, 32 Melka’a, current-month Gitsawe & Senkessar + Begena MP3.',
-    estSize: '~3.5 MB'
+    estSize: '~2.9 MB'
   },
   {
     id: 'full-81',
@@ -47,10 +48,11 @@ const PACK_CARDS: Array<{ id: PackId; title: string; subtitle: string; estSize: 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
-export function OfflineSyncView({ manifest, syncUser, onAnnounce }: OfflineSyncViewProps) {
+export function OfflineSyncView({ manifest, syncUser, onBack, onAnnounce }: OfflineSyncViewProps) {
   const [packs, setPacks] = useState<OfflinePackRecord[]>([]);
   const [progress, setProgress] = useState<PackProgress | null>(null);
   const [storage, setStorage] = useState<{ usageBytes: number; quotaBytes: number } | null>(null);
@@ -94,16 +96,23 @@ export function OfflineSyncView({ manifest, syncUser, onAnnounce }: OfflineSyncV
 
   return (
     <div className="space-y-6">
-      <header className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-1">
-        <h1 className="heading-fluid flex items-center gap-2">
-          <HardDrive className="h-5 w-5 text-[var(--accent-crimson)]" aria-hidden="true" />
-          <span>Offline Packs &amp; Cloud Sync</span>
-        </h1>
+      <header className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="heading-fluid flex items-center gap-2">
+            <HardDrive className="h-5 w-5 text-[var(--accent-crimson)]" aria-hidden="true" />
+            <span>Offline Packs &amp; Cloud Sync</span>
+          </h1>
+          {onBack && (
+            <button type="button" className="toolbar-btn text-xs px-3" onClick={onBack}>
+              Back to Reading
+            </button>
+          )}
+        </div>
         <p className="text-sm text-[var(--text-secondary)]">
-          Keep Mezmure Dawit, Liturgy, and the full 81+ Scripture canon stored locally in IndexedDB &amp; CacheStorage.
+          Keep Mezmure Dawit, Liturgy, and the full 81+ Scripture canon stored locally on your device for offline prayer and study.
         </p>
         {storage && (
-          <p className="text-xs text-[var(--text-secondary)] pt-1">
+          <p className="text-xs text-[var(--text-secondary)] pt-0.5">
             Device browser storage used: <strong>{formatBytes(storage.usageBytes)}</strong> of{' '}
             {formatBytes(storage.quotaBytes)}
           </p>
@@ -198,7 +207,7 @@ export function OfflineSyncView({ manifest, syncUser, onAnnounce }: OfflineSyncV
 
         {!isFirebaseConfigured ? (
           <p className="text-sm text-[var(--text-secondary)]">
-            Running in <strong>zero-barrier local guest mode</strong>. Bookmarks, highlights, notes, and reading progress are stored privately in your browser&apos;s IndexedDB. Cloud sync activates automatically when <code>VITE_FIREBASE_API_KEY</code> is configured.
+            Running in <strong>zero-barrier local guest mode</strong>. Bookmarks, highlights, notes, and reading progress stay privately on your device until cloud sync is enabled.
           </p>
         ) : syncUser ? (
           <div className="flex flex-wrap items-center justify-between gap-3">

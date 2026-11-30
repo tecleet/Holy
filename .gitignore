@@ -22,5 +22,11 @@ apps/mobile/ios/App/build/
 apps/mobile/ios/App/.build/
 *.apk
 *.aab
+*.ipa
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+keystore.properties
 google-services.json
 GoogleService-Info.plist

@@ -34,11 +34,17 @@ npm run typecheck                                # Typecheck @biblevdawit/core, 
 npm test                                         # Run Vitest unit tests (@biblevdawit/core)
 npm run verify:data                              # Verify apps/web/public/data/v1/ corpus & search shards
 npm run build                                    # Build @biblevdawit/core and @biblevdawit/web -> apps/web/dist/
-npm run cap:sync                                 # Build + sync starter offline pack into apps/mobile/web-bundle & Capacitor projects
-npm run android:debug --workspace=@biblevdawit/mobile  # Build Android debug APK via JDK 21 & Gradle
+npm run cap:sync                                         # Build + sync starter offline pack into apps/mobile/web-bundle & Capacitor projects
+npm run android:debug --workspace=@biblevdawit/mobile    # Build Android debug APK via JDK 21 & Gradle
+npm run android:keystore --workspace=@biblevdawit/mobile # Generate gitignored Play upload keystore + SHA fingerprints
+npm run android:release --workspace=@biblevdawit/mobile  # Build signed Android App Bundle (.aab) for Play Store
 ```
 
-> **Note:** On macOS with multiple JDKs installed, `apps/mobile/scripts/build-android.mjs` automatically selects JDK 21 (Android Gradle Plugin compatibility) and writes `apps/mobile/android/local.properties`.
+> **Release Signing & GitHub Actions Secrets:**
+> - **Firebase Auto-Deploy (`.github/workflows/firebase-live.yml` / `firebase-preview.yml`):** Add `FIREBASE_SERVICE_ACCOUNT` and `FIREBASE_PROJECT_ID` (`holygod-a37e3`) in GitHub repository Settings -> Secrets and variables -> Actions.
+> - **Android Release Signing:** `apps/mobile/android/app/build.gradle` reads `ANDROID_KEYSTORE_PATH`/`ANDROID_KEYSTORE_PASSWORD`/`ANDROID_KEY_ALIAS`/`ANDROID_KEY_PASSWORD` env vars or gitignored `apps/mobile/android/keystore.properties`. Add `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, and optional `ANDROID_GOOGLE_SERVICES_JSON` in GitHub Secrets for signed release workflows.
+> - **iOS Release Signing:** Requires an Apple Developer Program account + distribution certificate & provisioning profile (`IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISION_PROFILE_BASE64`, `APPLE_TEAM_ID`, and optional `IOS_GOOGLE_SERVICE_INFO_PLIST` secrets for `.github/workflows/mobile-release.yml`, or Xcode Archive locally on macOS).
+> - **JDK Note:** On macOS with multiple JDKs installed, `apps/mobile/scripts/build-android.mjs` automatically selects JDK 21 (Android Gradle Plugin compatibility) and writes `apps/mobile/android/local.properties`.
 
 ## GitHub Setup & CI/CD (`tecleet`)
 
@@ -59,7 +65,11 @@ npm run android:debug --workspace=@biblevdawit/mobile  # Build Android debug APK
 
 ## Firebase Bootstrap & Deployment
 
-Active Firebase project: **`holygod-a37e3`** ([`https://holygod-a37e3.web.app`](https://holygod-a37e3.web.app)).
+Active Firebase project: **`holygod-a37e3`**
+- Primary short URL: [`https://holy.web.app`](https://holy.web.app)
+- Project default URL: [`https://holygod-a37e3.web.app`](https://holygod-a37e3.web.app)
+
+Both Hosting sites are bound to target `app` in `.firebaserc` (`firebase.json` deploys both simultaneously).
 
 All Firebase commands use `npx -y firebase-tools@latest`:
 

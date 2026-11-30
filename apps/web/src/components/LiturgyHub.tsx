@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, FileText, Play } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AlertTriangle, ExternalLink, FileText, Play } from 'lucide-react';
 import {
   ETHIOPIAN_MONTHS,
+  fromGeezNumeral,
   getTodayWorshipSummary,
+  toGeezNumeral,
   type GitsaweMonth,
+  type LangCode,
   type LiturgyCompanion,
   type MelkaaEntry,
   type MelkaaIndex,
@@ -40,6 +43,7 @@ interface LiturgyHubProps {
   month?: number;
   day?: number;
   prefs: LocalPrefs;
+  onChangeDisplayMode?: (mode: LocalPrefs['displayMode']) => void;
   onChangeModule: (mod: LiturgyModuleId) => void;
   onJumpPsalmRef: (refText: string) => void;
   onPlayAudio: (req: AudioPlayRequest) => void;
@@ -55,15 +59,146 @@ const MODULES: Array<{ id: LiturgyModuleId; label: string; am: string }> = [
   { id: 'companions', label: 'Qiddase & Companions', am: 'ቅዳሴ' }
 ];
 
-function formatLiturgicalLine(line: string, rubricRed: boolean): { text: string; isRubric: boolean } {
-  const isRubric =
-    rubricRed &&
-    (line.includes('[Rubric]') ||
-      line.includes('ሰአሊ ለነ ቅድስት') ||
-      line.includes('ለምኝልን') ||
-      line.startsWith('ሥርዓት') ||
-      line.startsWith('ምዕራፍ'));
-  return { text: line, isRubric };
+const WUDASE_SUBTAB_LABELS: Record<string, { en: string; am: string }> = {
+  daily: { en: 'Daily Prayer', am: 'ዘወትር' },
+  monday: { en: 'Monday', am: 'ሰኞ' },
+  tuesday: { en: 'Tuesday', am: 'ማክሰኞ' },
+  wednesday: { en: 'Wednesday', am: 'ረቡዕ' },
+  thursday: { en: 'Thursday', am: 'ሐሙስ' },
+  friday: { en: 'Friday', am: 'ዓርብ' },
+  saturday: { en: 'Saturday', am: 'ቅዳሜ' },
+  sunday: { en: 'Sunday', am: 'እሑድ' },
+  anqetse_birhan: { en: 'Anqetse Birhan', am: 'አንቀጸ ብርሃን' },
+  yiwedsewa_melaekt: { en: 'Yiwedsewa Melaekt', am: 'ይዌድስዋ መላእክት' },
+  melka_mariam: { en: "Melka'a Maryam", am: 'መልክአ ማርያም' },
+  melka_eyesus: { en: "Melka'a Eyesus", am: 'መልክአ ኢየሱስ' }
+};
+
+const ROW_ALIGNED_WUDASE_KEYS = new Set([
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday'
+]);
+
+const RUBRIC_MARKERS = ['[Rubric]', 'ሰአሊ ለነ ቅድስት።', 'ሰአሊ ለነ ቅድስት', 'ቅድስት ሆይ ለምኝልን።', 'ቅድስት ሆይ ለምኝልን', 'He hath appeared.'];
+
+/** Add zero-width break after unspaced Ethiopic word-separators (፡) for clean wrapping without altering text copy. */
+function wrapEthiopicPunct(text: string): string {
+  return text.replace(/፡(?=[^\s])/g, '፡\u200B');
+}
+
+function toReadableHeading(raw: string): string {
+  if (!raw) return '';
+  if (raw !== raw.toUpperCase()) return raw;
+  const keepUpper = new Set(['ADAM', 'EVE', 'CHRIST', 'JESUS', 'MARY', 'GOD', 'LORD', 'DAVID']);
+  const small = new Set(['of', 'the', 'for', 'and', 'in', 'to', 'a', 'an', 'on']);
+  return raw
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w, idx) => {
+      const clean = w.replace(/[()]/g, '');
+      if (keepUpper.has(clean.toUpperCase())) return w.replace(clean, clean.charAt(0).toUpperCase() + clean.slice(1));
+      if (idx > 0 && small.has(w)) return w;
+      return w.replace(/[a-z]/i, (c) => c.toUpperCase());
+    })
+    .join(' ')
+    .replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi, (m) => m[0]!.toUpperCase() + m.slice(1).toLowerCase());
+}
+
+/** Highlight ONLY [Rubric] directions or closing petitions in rubric red, leaving main hymn prose comfortable to read. */
+function renderPrayerLineWithInlineRubric(rawLine: string, rubricRed: boolean): ReactNode {
+  const line = wrapEthiopicPunct(rawLine);
+  if (!rubricRed) return line;
+  if (line.startsWith('ሥርዓት') || line.startsWith('ምዕራፍ') || line.startsWith('[Rubric]')) {
+    return <span className="eotc-rubric">{line}</span>;
+  }
+  for (const marker of RUBRIC_MARKERS) {
+    const idx = line.indexOf(marker);
+    if (idx !== -1) {
+      const before = line.slice(0, idx);
+      const match = line.slice(idx, idx + marker.length);
+      const after = line.slice(idx + marker.length);
+      return (
+        <>
+          {before}
+          <span className="eotc-rubric">{match}</span>
+          {after}
+        </>
+      );
+    }
+  }
+  return line;
+}
+
+interface ParsedStanza {
+  label: string;
+  text: string;
+}
+
+function parseNumberedStanzas(raw: string): ParsedStanza[] {
+  const lines = raw
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const stanzas: ParsedStanza[] = [];
+  for (const line of lines) {
+    const gzMatch = line.match(/^([፩-፼]+)\s*[.\-፡:]?\s*(.+)$/);
+    const numMatch = line.match(/^(\d+)\s*\.\s*(.+)$/);
+    if (gzMatch) {
+      const numVal = fromGeezNumeral(gzMatch[1]!);
+      stanzas.push({
+        label: numVal ? `${gzMatch[1]} (${numVal})` : gzMatch[1]!,
+        text: gzMatch[2]!
+      });
+    } else if (numMatch) {
+      const n = Number.parseInt(numMatch[1]!, 10);
+      stanzas.push({
+        label: n > 0 ? `${toGeezNumeral(n)} (${n})` : numMatch[1]!,
+        text: numMatch[2]!
+      });
+    } else if (stanzas.length > 0) {
+      const prev = stanzas[stanzas.length - 1]!;
+      prev.text = `${prev.text}\n${line}`;
+    } else {
+      stanzas.push({ label: '', text: line });
+    }
+  }
+  return stanzas;
+}
+
+function resolveLiturgyColumns(availableLangs: LangCode[], prefs: LocalPrefs): {
+  effectiveColumns: LangCode[];
+  missingRequestedLangs: LangCode[];
+} {
+  let requested: LangCode[];
+  if (prefs.displayMode === 'en') requested = ['en'];
+  else if (prefs.displayMode === 'am') requested = ['am'];
+  else if (prefs.displayMode === 'gez') requested = ['gez'];
+  else if (prefs.displayMode === '2col') requested = [...prefs.parallelPair];
+  else requested = ['gez', 'am', 'en'];
+
+  const availSet = new Set(availableLangs);
+  const missingRequestedLangs = requested.filter((l) => !availSet.has(l));
+  const present = requested.filter((l) => availSet.has(l));
+  return {
+    effectiveColumns: present.length > 0 ? present : availableLangs,
+    missingRequestedLangs
+  };
+}
+
+function cleanMelkaaTitle(title: string | undefined, fallback: string): string {
+  const s = (title ?? fallback).replace(/[።፡]+$/g, '').trim();
+  return s.replace(/\bMalke'a\b/g, "Melka'a");
+}
+
+function formatMelkaaStanza(raw: string): string {
+  // Normalize "1 . ማርያም" or "1.ማርያም" -> strip leading digits (badge renders index) & put clean poetic breaks
+  const withoutNum = raw.replace(/^\d+\s*\.\s*/, '').trim();
+  return wrapEthiopicPunct(withoutNum);
 }
 
 export function LiturgyHub({
@@ -72,6 +207,7 @@ export function LiturgyHub({
   month,
   day,
   prefs,
+  onChangeDisplayMode,
   onChangeModule,
   onJumpPsalmRef,
   onPlayAudio
@@ -91,6 +227,9 @@ export function LiturgyHub({
   const [selectedMelkaaPath, setSelectedMelkaaPath] = useState<string>('');
   const [melkaaEntry, setMelkaaEntry] = useState<MelkaaEntry | null>(null);
   const [companions, setCompanions] = useState<LiturgyCompanion[]>([]);
+  const [loadingMod, setLoadingMod] = useState<LiturgyModuleId | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     if (wudaseKey) setSelectedWudaseKey(wudaseKey);
@@ -103,41 +242,72 @@ export function LiturgyHub({
 
   useEffect(() => {
     let active = true;
-    if (module === 'wudase' && !wudase) {
-      void fetchWudase().then((d) => active && setWudase(d));
-    } else if (module === 'misbak' && misbakDays.length === 0) {
-      void fetchMisbak366().then((d) => active && setMisbakDays(d.days));
-    } else if (module === 'gitsawe') {
-      void fetchGitsaweMonth(selectedMonth).then((d) => active && setGitsawe(d));
-    } else if (module === 'senkessar') {
-      void fetchSenkessarMonth(selectedMonth).then((d) => active && setSenkessar(d));
-    } else if (module === 'seatat' && !seatat) {
-      void fetchSeatat().then((d) => {
-        if (!active) return;
-        setSeatat(d);
-        if (d.hours[0]) setSelectedSeatatId(d.hours[0].id);
+    setLoadError(null);
+
+    const runLoad = async () => {
+      if (module === 'wudase' && !wudase) {
+        setLoadingMod('wudase');
+        const d = await fetchWudase();
+        if (active) setWudase(d);
+      } else if (module === 'misbak' && misbakDays.length === 0) {
+        setLoadingMod('misbak');
+        const d = await fetchMisbak366();
+        if (active) setMisbakDays(d.days);
+      } else if (module === 'gitsawe') {
+        setLoadingMod('gitsawe');
+        const d = await fetchGitsaweMonth(selectedMonth);
+        if (active) setGitsawe(d);
+      } else if (module === 'senkessar') {
+        setLoadingMod('senkessar');
+        const d = await fetchSenkessarMonth(selectedMonth);
+        if (active) setSenkessar(d);
+      } else if (module === 'seatat' && !seatat) {
+        setLoadingMod('seatat');
+        const d = await fetchSeatat();
+        if (active) {
+          setSeatat(d);
+          if (d.hours?.[0]) setSelectedSeatatId((prev) => prev || d.hours[0]!.id);
+        }
+      } else if (module === 'melkaa' && !melkaaIndex) {
+        setLoadingMod('melkaa');
+        const idx = await fetchMelkaaIndex();
+        if (active) {
+          setMelkaaIndex(idx);
+          const maryam = idx.entries.find((e) => e.id === 'malke_maryam') ?? idx.entries[0];
+          if (maryam) setSelectedMelkaaPath((prev) => prev || maryam.path);
+        }
+      } else if (module === 'companions' && companions.length === 0) {
+        setLoadingMod('companions');
+        const c = await fetchLiturgyCompanions();
+        if (active) setCompanions(c.companions);
+      }
+    };
+
+    void runLoad()
+      .catch((err) => {
+        if (active) {
+          setLoadError(err instanceof Error ? err.message : 'Unable to load liturgical resource.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingMod(null);
       });
-    } else if (module === 'melkaa' && !melkaaIndex) {
-      void fetchMelkaaIndex().then((idx) => {
-        if (!active) return;
-        setMelkaaIndex(idx);
-        const maryam = idx.entries.find((e) => e.id === 'malke_maryam') ?? idx.entries[0];
-        if (maryam) setSelectedMelkaaPath(maryam.path);
-      });
-    } else if (module === 'companions' && companions.length === 0) {
-      void fetchLiturgyCompanions().then((c) => active && setCompanions(c.companions));
-    }
+
     return () => {
       active = false;
     };
-  }, [module, selectedMonth, wudase, misbakDays.length, seatat, melkaaIndex, companions.length]);
+  }, [module, selectedMonth, wudase, misbakDays.length, seatat, melkaaIndex, companions.length, retryNonce]);
 
   useEffect(() => {
     if (!selectedMelkaaPath) return;
     let active = true;
-    void fetchMelkaaEntry(selectedMelkaaPath).then((entry) => {
-      if (active) setMelkaaEntry(entry);
-    });
+    void fetchMelkaaEntry(selectedMelkaaPath)
+      .then((entry) => {
+        if (active) setMelkaaEntry(entry);
+      })
+      .catch((err) => {
+        if (active) setLoadError(err instanceof Error ? err.message : 'Unable to load Melka’a hymn.');
+      });
     return () => {
       active = false;
     };
@@ -149,9 +319,71 @@ export function LiturgyHub({
   );
   const activeGitsawe = gitsawe?.days.find((d) => d.ethiopianDay === selectedDay);
   const activeSenkessar = senkessar?.days.find((d) => d.ethiopianDay === selectedDay);
-  const activeSeatatHour = seatat?.hours.find((h) => h.id === selectedSeatatId);
+  const activeSeatatHour = seatat?.hours.find((h) => h.id === selectedSeatatId) ?? seatat?.hours?.[0];
 
   const monthMaxDays = selectedMonth === 13 ? 6 : 30;
+
+  const wudaseCols = useMemo(() => {
+    if (!activeWudase) return { effectiveColumns: ['gez'] as LangCode[], missingRequestedLangs: [] as LangCode[] };
+    const avail: LangCode[] = (['gez', 'am', 'en'] as const).filter((l) => Boolean(activeWudase.content[l]));
+    return resolveLiturgyColumns(avail, prefs);
+  }, [activeWudase, prefs]);
+
+  const wudaseAlignedRows = useMemo(() => {
+    if (!activeWudase || !ROW_ALIGNED_WUDASE_KEYS.has(activeWudase.id)) return null;
+    const byLang: Partial<Record<LangCode, ParsedStanza[]>> = {};
+    for (const lang of wudaseCols.effectiveColumns) {
+      const raw = activeWudase.content[lang];
+      if (raw) byLang[lang] = parseNumberedStanzas(raw);
+    }
+    const maxLen = Math.max(0, ...wudaseCols.effectiveColumns.map((l) => byLang[l]?.length ?? 0));
+    if (maxLen === 0) return null;
+    return Array.from({ length: maxLen }, (_, idx) => ({
+      index: idx + 1,
+      geezLabel:
+        byLang[wudaseCols.effectiveColumns[0]!]?.[idx]?.label || `${toGeezNumeral(idx + 1)} (${idx + 1})`,
+      byLang
+    }));
+  }, [activeWudase, wudaseCols.effectiveColumns]);
+
+  const senkessarCols = useMemo(() => {
+    if (!activeSenkessar) return { effectiveColumns: ['gez', 'am'] as LangCode[], missingRequestedLangs: [] as LangCode[] };
+    const avail: LangCode[] = (['gez', 'am'] as const).filter((l) => Boolean(activeSenkessar[l]));
+    return resolveLiturgyColumns(avail, prefs);
+  }, [activeSenkessar, prefs]);
+
+  const seatatCols = useMemo(() => {
+    if (!activeSeatatHour) return { effectiveColumns: ['gez', 'am'] as LangCode[], missingRequestedLangs: [] as LangCode[] };
+    const avail: LangCode[] = (['gez', 'am'] as const).filter((l) => Boolean(activeSeatatHour[l]));
+    return resolveLiturgyColumns(avail, prefs);
+  }, [activeSeatatHour, prefs]);
+
+  const renderMissingLangBanner = (missing: LangCode[], available: LangCode[]) => {
+    if (missing.length === 0 || !onChangeDisplayMode) return null;
+    return (
+      <div
+        role="status"
+        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2"
+      >
+        <span className="text-[var(--text-secondary)]">
+          This prayer is not digitized in{' '}
+          <strong>{missing.map((l) => l.toUpperCase()).join(', ')}</strong> — displaying available script(s).
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {available.map((l) => (
+            <button
+              key={l}
+              type="button"
+              className="toolbar-btn text-xs px-2.5"
+              onClick={() => onChangeDisplayMode(l)}
+            >
+              Switch to {l === 'gez' ? "Ge'ez" : l === 'am' ? 'Amharic' : 'English'}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -195,6 +427,25 @@ export function LiturgyHub({
           ))}
         </div>
       </header>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-[var(--rubric-red)] bg-[var(--bg-surface)] p-4 text-sm flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="flex items-center gap-2 text-[var(--rubric-red)]">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{loadError}</span>
+          </span>
+          <button
+            type="button"
+            className="toolbar-btn text-xs px-3"
+            onClick={() => setRetryNonce((n) => n + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Date Picker shared by Misbak / Gitsawe / Senkessar */}
       {(module === 'misbak' || module === 'gitsawe' || module === 'senkessar') && (
@@ -242,34 +493,52 @@ export function LiturgyHub({
       )}
 
       {/* 1. Weddase Maryam */}
+      {module === 'wudase' && !wudase && loadingMod === 'wudase' && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-sm text-[var(--text-secondary)]">
+          Loading Weddase Maryam &amp; Daily Prayers…
+        </section>
+      )}
       {module === 'wudase' && wudase && (
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-1.5">
-            {Object.values(wudase.sections).map((sec) => (
-              <button
-                key={sec.id}
-                type="button"
-                className={`toolbar-btn text-xs px-2.5 ${
-                  selectedWudaseKey === sec.id ? 'is-active' : ''
-                }`}
-                onClick={() => setSelectedWudaseKey(sec.id)}
-              >
-                {sec.id.replace(/_/g, ' ')}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-1.5" role="toolbar" aria-label="Weddase Maryam sections">
+            {Object.values(wudase.sections).map((sec) => {
+              const lbl = WUDASE_SUBTAB_LABELS[sec.id];
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  aria-pressed={selectedWudaseKey === sec.id}
+                  className={`toolbar-btn text-xs px-3 ${
+                    selectedWudaseKey === sec.id ? 'is-active' : ''
+                  }`}
+                  onClick={() => setSelectedWudaseKey(sec.id)}
+                >
+                  <span>{lbl ? lbl.en : sec.id.replace(/_/g, ' ')}</span>
+                  {lbl?.am && (
+                    <span className="hidden md:inline opacity-80" lang="am">
+                      · {lbl.am}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           {activeWudase && (
             <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-                <div>
-                  <h2 className="text-lg font-bold">{activeWudase.title.en ?? activeWudase.id}</h2>
-                  <p className="text-sm script-am text-[var(--text-secondary)]" lang="am">
-                    {activeWudase.title.am}
-                  </p>
+                <div className="space-y-0.5 min-w-0">
+                  <h2 className="text-lg font-bold">
+                    {toReadableHeading(activeWudase.title.en ?? activeWudase.id)}
+                  </h2>
+                  {activeWudase.title.am && (
+                    <p className="text-sm script-am text-[var(--text-secondary)]" lang="am">
+                      {activeWudase.title.am}
+                    </p>
+                  )}
                   {activeWudase.title.gez && (
                     <p className="text-xs script-gez text-[var(--text-secondary)]" lang="gez">
-                      {activeWudase.title.gez}
+                      {wrapEthiopicPunct(activeWudase.title.gez)}
                     </p>
                   )}
                 </div>
@@ -282,7 +551,7 @@ export function LiturgyHub({
                       onPlayAudio({
                         kind: 'direct',
                         url: activeWudase.audioUrl!,
-                        title: activeWudase.title.en ?? activeWudase.id,
+                        title: toReadableHeading(activeWudase.title.en ?? activeWudase.id),
                         lang: 'gez',
                         tier: activeWudase.audioTier ?? 'human',
                         provider: 'tecleet/wudasemariam'
@@ -295,35 +564,79 @@ export function LiturgyHub({
                 )}
               </div>
 
-              {!activeWudase.content.en && (
-                <p className="text-xs px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-                  English translation unavailable for this section — displaying Ge&apos;ez &amp; Amharic.
-                </p>
+              {renderMissingLangBanner(
+                wudaseCols.missingRequestedLangs,
+                (['gez', 'am', 'en'] as const).filter((l) => Boolean(activeWudase.content[l]))
               )}
 
-              <div className="reading-surface verse-columns" data-cols={activeWudase.content.en ? '3' : '2'}>
-                {(['gez', 'am', 'en'] as const).map((lang) => {
-                  const raw = activeWudase.content[lang];
-                  if (!raw) return null;
-                  const scriptClass =
-                    lang === 'en' ? 'script-en' : lang === 'am' ? 'script-am' : 'script-gez';
-                  return (
-                    <div key={lang} lang={lang} className={`space-y-2 ${scriptClass}`}>
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                        {lang === 'gez' ? "Ge'ez" : lang === 'am' ? 'Amharic' : 'English'}
-                      </h3>
-                      {raw.split('\n').map((line, idx) => {
-                        const fmt = formatLiturgicalLine(line, prefs.rubricRed);
-                        return (
-                          <p key={idx} className={fmt.isRubric ? 'eotc-rubric' : undefined}>
-                            {fmt.text}
-                          </p>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
+              {wudaseAlignedRows ? (
+                <div className="reading-surface space-y-3">
+                  {wudaseAlignedRows.map((row) => (
+                    <article
+                      key={row.index}
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/55 p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--bg-card)] border border-[var(--border-subtle)]">
+                          Stanza {row.geezLabel}
+                        </span>
+                      </div>
+                      <div
+                        className="verse-columns items-start"
+                        data-cols={String(Math.min(3, Math.max(1, wudaseCols.effectiveColumns.length)))}
+                      >
+                        {wudaseCols.effectiveColumns.map((lang) => {
+                          const item = row.byLang[lang]?.[row.index - 1];
+                          const scriptClass =
+                            lang === 'en' ? 'script-en' : lang === 'am' ? 'script-am' : 'script-gez';
+                          return (
+                            <div key={lang} lang={lang} className={`verse-body ${scriptClass} space-y-1.5`}>
+                              {wudaseCols.effectiveColumns.length > 1 && (
+                                <span className="block text-[0.68rem] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                                  {lang === 'gez' ? "Ge'ez" : lang === 'am' ? 'Amharic' : 'English'}
+                                </span>
+                              )}
+                              {item ? (
+                                item.text.split('\n').map((ln, li) => (
+                                  <p key={li}>{renderPrayerLineWithInlineRubric(ln, prefs.rubricRed)}</p>
+                                ))
+                              ) : (
+                                <p className="text-xs italic text-[var(--text-secondary)]">
+                                  [Combined with adjacent stanza in {lang.toUpperCase()}]
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div
+                  className="reading-surface verse-columns items-start"
+                  data-cols={String(Math.min(3, Math.max(1, wudaseCols.effectiveColumns.length)))}
+                >
+                  {wudaseCols.effectiveColumns.map((lang) => {
+                    const raw = activeWudase.content[lang];
+                    if (!raw) return null;
+                    const scriptClass =
+                      lang === 'en' ? 'script-en' : lang === 'am' ? 'script-am' : 'script-gez';
+                    return (
+                      <div key={lang} lang={lang} className={`space-y-2 ${scriptClass}`}>
+                        {wudaseCols.effectiveColumns.length > 1 && (
+                          <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                            {lang === 'gez' ? "Ge'ez" : lang === 'am' ? 'Amharic' : 'English'}
+                          </h3>
+                        )}
+                        {raw.split('\n').map((line, idx) => (
+                          <p key={idx}>{renderPrayerLineWithInlineRubric(line, prefs.rubricRed)}</p>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {activeWudase.zemaLinks && activeWudase.zemaLinks.length > 0 && (
                 <div className="border-t border-[var(--border-subtle)] pt-3 space-y-1.5">
@@ -362,7 +675,7 @@ export function LiturgyHub({
                     {activeMisbak.ethiopianMonth} {activeMisbak.ethiopianDay} Misbak
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Ge&apos;ez text only · {activeMisbak.type ?? 'daily'}
+                    Ge&apos;ez liturgical prokeimenon · {activeMisbak.type ?? 'daily'}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -409,10 +722,10 @@ export function LiturgyHub({
               </div>
               <blockquote
                 lang="gez"
-                className="reading-surface script-gez rounded-xl bg-[var(--bg-surface)] p-4 border-s-4 border-[var(--accent-crimson)] space-y-1.5"
+                className="w-full !max-w-none reading-surface script-gez rounded-xl bg-[var(--bg-surface)] p-4 border-s-4 border-[var(--accent-crimson)] space-y-1.5"
               >
                 {activeMisbak.lines.map((line, i) => (
-                  <p key={i}>{line}</p>
+                  <p key={i}>{wrapEthiopicPunct(line)}</p>
                 ))}
               </blockquote>
             </>
@@ -425,36 +738,41 @@ export function LiturgyHub({
       {/* 3. Gitsawe */}
       {module === 'gitsawe' && (
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">
               Gitsawe — {ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} {selectedDay}
             </h2>
             <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-              Ge&apos;ez &amp; Amharic only
+              Ge&apos;ez &amp; Amharic lectionary
             </span>
           </div>
           {activeGitsawe ? (
             <div className="space-y-3 reading-surface">
               {activeGitsawe.commemoration && (
-                <p className="script-am font-semibold text-[var(--rubric-red)]" lang="am">
-                  {activeGitsawe.commemoration}
+                <p className="script-am font-semibold text-[var(--rubric-red)] !max-w-none" lang="am">
+                  {wrapEthiopicPunct(activeGitsawe.commemoration)}
                 </p>
               )}
               {activeGitsawe.readings && (
-                <dl className="space-y-2">
-                  {Object.entries(activeGitsawe.readings).map(([k, v]) => (
-                    <div
-                      key={k}
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
-                    >
-                      <dt className="font-bold text-sm text-[var(--accent-crimson)]" lang="gez">
-                        {k}
-                      </dt>
-                      <dd className="text-sm script-gez mt-1" lang="gez">
-                        {v}
-                      </dd>
-                    </div>
-                  ))}
+                <dl className="space-y-2.5">
+                  {Object.entries(activeGitsawe.readings).map(([k, v]) => {
+                    const segments = v.split(' | ').map((seg) => seg.trim()).filter(Boolean);
+                    return (
+                      <div
+                        key={k}
+                        className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-1.5"
+                      >
+                        <dt className="font-bold text-sm text-[var(--accent-crimson)]" lang="gez">
+                          {k}
+                        </dt>
+                        <dd className="text-sm script-gez !max-w-none space-y-1" lang="gez">
+                          {segments.map((seg, si) => (
+                            <p key={si}>{wrapEthiopicPunct(seg)}</p>
+                          ))}
+                        </dd>
+                      </div>
+                    );
+                  })}
                 </dl>
               )}
             </div>
@@ -467,7 +785,7 @@ export function LiturgyHub({
       {/* 4. Senkessar */}
       {module === 'senkessar' && (
         <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold">
               Senkessar — {ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} {selectedDay}
             </h2>
@@ -476,28 +794,35 @@ export function LiturgyHub({
             </span>
           </div>
           {activeSenkessar ? (
-            <div className="reading-surface verse-columns" data-cols={activeSenkessar.gez && activeSenkessar.am ? '2' : '1'}>
-              {activeSenkessar.gez && (
-                <div lang="gez" className="script-gez space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                    Ge&apos;ez (ግዕዝ)
-                  </h3>
-                  {activeSenkessar.gez.split('\n\n').map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </div>
+            <>
+              {renderMissingLangBanner(
+                senkessarCols.missingRequestedLangs,
+                (['gez', 'am'] as const).filter((l) => Boolean(activeSenkessar[l]))
               )}
-              {activeSenkessar.am && (
-                <div lang="am" className="script-am space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                    Amharic (አማርኛ)
-                  </h3>
-                  {activeSenkessar.am.split('\n\n').map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </div>
-              )}
-            </div>
+              <div
+                className="reading-surface verse-columns items-start"
+                data-cols={String(Math.min(2, Math.max(1, senkessarCols.effectiveColumns.length)))}
+              >
+                {senkessarCols.effectiveColumns.map((lang) => {
+                  const text = lang === 'gez' ? activeSenkessar.gez : activeSenkessar.am;
+                  if (!text) return null;
+                  return (
+                    <div
+                      key={lang}
+                      lang={lang}
+                      className={`${lang === 'gez' ? 'script-gez' : 'script-am'} space-y-2`}
+                    >
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                        {lang === 'gez' ? "Ge'ez (ግዕዝ)" : 'Amharic (አማርኛ)'}
+                      </h3>
+                      {text.split('\n\n').map((p, i) => (
+                        <p key={i}>{wrapEthiopicPunct(p)}</p>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <p className="text-sm text-[var(--text-secondary)]">Loading Senkessar…</p>
           )}
@@ -505,33 +830,51 @@ export function LiturgyHub({
       )}
 
       {/* 5. Seatat */}
+      {module === 'seatat' && !seatat && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-sm text-[var(--text-secondary)]">
+          Loading Seatat (Metsihafe Seatat — Book of Hours)…
+        </section>
+      )}
       {module === 'seatat' && seatat && (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-1.5">
-            {seatat.hours.map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                className={`toolbar-btn text-xs px-2.5 ${
-                  selectedSeatatId === h.id ? 'is-active' : ''
-                }`}
-                onClick={() => setSelectedSeatatId(h.id)}
-              >
-                {h.title.am ?? h.title.en ?? h.id}
-              </button>
-            ))}
+          <div className="flex flex-wrap gap-1.5" role="toolbar" aria-label="Seatat hours">
+            {seatat.hours.map((h) => {
+              const isSel = activeSeatatHour?.id === h.id;
+              return (
+                <button
+                  key={h.id}
+                  type="button"
+                  aria-pressed={isSel}
+                  className={`toolbar-btn text-xs px-2.5 ${isSel ? 'is-active' : ''}`}
+                  onClick={() => setSelectedSeatatId(h.id)}
+                >
+                  <span lang="gez">{h.title.gez || h.title.am || h.title.en || h.id}</span>
+                </button>
+              );
+            })}
           </div>
           {activeSeatatHour && (
             <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-bold">
-                  {activeSeatatHour.title.en ?? activeSeatatHour.id} ·{' '}
-                  <span lang="am">{activeSeatatHour.title.am}</span>
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2.5">
+                <div>
+                  <h2 className="text-lg font-bold" lang="gez">
+                    {activeSeatatHour.title.gez || activeSeatatHour.title.am || activeSeatatHour.id}
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {activeSeatatHour.title.en ?? activeSeatatHour.id}
+                    {activeSeatatHour.title.am && activeSeatatHour.title.am !== activeSeatatHour.title.gez
+                      ? ` · ${activeSeatatHour.title.am}`
+                      : ''}
+                  </p>
+                </div>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">
-                  Amharic / Ge&apos;ez
+                  Ge&apos;ez &amp; Amharic
                 </span>
               </div>
+              {renderMissingLangBanner(
+                seatatCols.missingRequestedLangs,
+                (['gez', 'am'] as const).filter((l) => Boolean(activeSeatatHour[l]))
+              )}
               {activeSeatatHour.audioLinks && activeSeatatHour.audioLinks.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {activeSeatatHour.audioLinks.map((a) =>
@@ -569,10 +912,30 @@ export function LiturgyHub({
                   )}
                 </div>
               )}
-              <div className="reading-surface script-am space-y-2" lang="am">
-                {(activeSeatatHour.am || activeSeatatHour.gez || '').split('\n\n').map((p, i) => (
-                  <p key={i}>{p}</p>
-                ))}
+              <div
+                className="reading-surface verse-columns items-start"
+                data-cols={String(Math.min(2, Math.max(1, seatatCols.effectiveColumns.length)))}
+              >
+                {seatatCols.effectiveColumns.map((lang) => {
+                  const text = lang === 'gez' ? activeSeatatHour.gez : activeSeatatHour.am;
+                  if (!text) return null;
+                  return (
+                    <div
+                      key={lang}
+                      lang={lang}
+                      className={`${lang === 'gez' ? 'script-gez' : 'script-am'} space-y-2`}
+                    >
+                      {seatatCols.effectiveColumns.length > 1 && (
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                          {lang === 'gez' ? "Ge'ez (ግዕዝ)" : 'Amharic (አማርኛ)'}
+                        </h3>
+                      )}
+                      {text.split('\n\n').map((p, i) => (
+                        <p key={i}>{wrapEthiopicPunct(p)}</p>
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -580,6 +943,11 @@ export function LiturgyHub({
       )}
 
       {/* 6. 32 Melka'a */}
+      {module === 'melkaa' && !melkaaIndex && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-sm text-[var(--text-secondary)]">
+          Loading 32 Melka&apos;a Hymns…
+        </section>
+      )}
       {module === 'melkaa' && melkaaIndex && (
         <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
           <aside className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 max-h-[65dvh] overflow-y-auto space-y-1">
@@ -597,38 +965,40 @@ export function LiturgyHub({
                 }`}
                 onClick={() => setSelectedMelkaaPath(entry.path)}
               >
-                <span className="block truncate">{entry.title.en ?? entry.id}</span>
+                <span className="block truncate">{cleanMelkaaTitle(entry.title.en, entry.id)}</span>
                 <span className="block text-xs opacity-80" lang="gez">
-                  {entry.title.gez ?? entry.title.am}
+                  {cleanMelkaaTitle(entry.title.gez ?? entry.title.am, entry.id)}
                 </span>
               </button>
             ))}
           </aside>
 
-          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3">
+          <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3 min-w-0">
             {melkaaEntry ? (
               <>
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-2">
                   <div>
-                    <h2 className="text-lg font-bold">{melkaaEntry.title.en ?? melkaaEntry.id}</h2>
+                    <h2 className="text-lg font-bold">
+                      {cleanMelkaaTitle(melkaaEntry.title.en, melkaaEntry.id)}
+                    </h2>
                     <p className="text-sm script-gez text-[var(--text-secondary)]" lang="gez">
-                      {melkaaEntry.title.gez ?? melkaaEntry.title.am}
+                      {cleanMelkaaTitle(melkaaEntry.title.gez ?? melkaaEntry.title.am, melkaaEntry.id)}
                     </p>
                   </div>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">
                     Ge&apos;ez text only
                   </span>
                 </div>
-                <div className="reading-surface script-gez space-y-3" lang="gez">
+                <div className="reading-surface script-gez !max-w-none space-y-3" lang="gez">
                   {(melkaaEntry.stanzas && melkaaEntry.stanzas.length > 0
                     ? melkaaEntry.stanzas.map((s) => s.gez ?? s.am ?? '')
                     : (melkaaEntry.gez ?? melkaaEntry.am ?? '').split('\n\n')
                   ).map((stanza, i) => (
                     <p key={i} className="leading-relaxed">
-                      <span className={prefs.rubricRed ? 'eotc-rubric mr-1.5' : 'mr-1.5'}>
-                        {i + 1}.
+                      <span className={prefs.rubricRed ? 'eotc-rubric mr-1.5' : 'mr-1.5 font-semibold'}>
+                        {prefs.geezNumerals ? `${toGeezNumeral(i + 1)}.` : `${i + 1}.`}
                       </span>
-                      {stanza}
+                      {formatMelkaaStanza(stanza)}
                     </p>
                   ))}
                 </div>
@@ -641,23 +1011,28 @@ export function LiturgyHub({
       )}
 
       {/* 7. Qiddase, Gebre Hemamat, Arganon, Haymanote Abew Companions */}
-      {module === 'companions' && (
+      {module === 'companions' && companions.length === 0 && (
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6 text-sm text-[var(--text-secondary)]">
+          Loading Qiddase &amp; Companion texts…
+        </section>
+      )}
+      {module === 'companions' && companions.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">
           {companions.map((comp) => (
             <article
               key={comp.id}
-              className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3"
+              className="min-w-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 space-y-3"
             >
-              <div>
-                <h2 className="text-lg font-bold">{comp.title.en}</h2>
-                <p className="text-sm script-am text-[var(--text-secondary)]" lang="am">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold break-words">{comp.title.en}</h2>
+                <p className="text-sm script-am text-[var(--text-secondary)] break-words" lang="am">
                   {comp.title.am}
                 </p>
-                <p className="text-xs text-[var(--text-secondary)] mt-1">{comp.description}</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-1 break-words">{comp.description}</p>
               </div>
 
               {comp.pdfs.length > 0 && (
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                     Verified EOTC PDF Editions
                   </p>
@@ -668,11 +1043,11 @@ export function LiturgyHub({
                         href={pdf.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="toolbar-btn text-xs px-2.5"
+                        className="toolbar-btn text-xs px-2.5 max-w-full"
                       >
-                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{pdf.label}</span>
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{pdf.label}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                       </a>
                     ))}
                   </div>
@@ -680,7 +1055,7 @@ export function LiturgyHub({
               )}
 
               {comp.audio.length > 0 && (
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
                     Recordings ({comp.audio.length})
                   </p>
@@ -690,7 +1065,7 @@ export function LiturgyHub({
                         <button
                           key={track.url}
                           type="button"
-                          className="toolbar-btn text-xs px-2.5"
+                          className="toolbar-btn text-xs px-2.5 max-w-full"
                           onClick={() =>
                             onPlayAudio({
                               kind: 'direct',
@@ -702,8 +1077,8 @@ export function LiturgyHub({
                             })
                           }
                         >
-                          <Play className="h-3 w-3" aria-hidden="true" />
-                          <span>{track.label}</span>
+                          <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{track.label}</span>
                         </button>
                       ) : (
                         <a
@@ -711,11 +1086,11 @@ export function LiturgyHub({
                           href={track.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="toolbar-btn text-xs px-2.5 opacity-80"
-                          title="Legacy WMA requires desktop/transcode"
+                          className="toolbar-btn text-xs px-2.5 opacity-80 max-w-full"
+                          title="Legacy WMA requires external player or transcode"
                         >
-                          <span>{track.label} (WMA)</span>
-                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          <span className="truncate">{track.label} (WMA)</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                         </a>
                       )
                     )}

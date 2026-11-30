@@ -356,17 +356,26 @@ p, li, .verse-body {
 }
 
 @media (hover: hover) {
-  .toolbar-btn:hover:not([aria-disabled="true"]) {
+  .toolbar-btn:not(.is-active, [aria-pressed="true"], [aria-selected="true"]):hover:not([aria-disabled="true"]) {
     background: var(--bg-elevated);
   }
 }
 
 .toolbar-btn[aria-pressed="true"],
+.toolbar-btn[aria-selected="true"],
 .toolbar-btn.is-active {
   background: var(--accent-crimson);
   color: var(--accent-crimson-text);
   border-color: var(--accent-crimson);
   outline: 2px solid transparent;
+}
+
+@media (hover: hover) {
+  .toolbar-btn:is(.is-active, [aria-pressed="true"], [aria-selected="true"]):hover:not([aria-disabled="true"]) {
+    background: var(--accent-crimson);
+    color: var(--accent-crimson-text);
+    filter: brightness(1.08);
+  }
 }
 
 .toolbar-btn[aria-disabled="true"] {
@@ -536,7 +545,8 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(15, 11, 8, 0.58);
+  background: rgba(10, 8, 6, 0.78);
+  backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }

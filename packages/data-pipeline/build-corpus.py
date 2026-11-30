@@ -442,6 +442,9 @@ def load_keflemariam_psalms() -> tuple[dict[int, dict[int, str]], dict[int, dict
                 cleaned = clean_html_fragment(vraw, keep_newlines=is_geez) if is_geez else clean_text(vraw)
                 # Strip leading "N " number from Keflemariam verses
                 cleaned = re.sub(r"^\d+\s+", "", cleaned).strip()
+                # Upstream Keflemariam Ge'ez Psalm 1 accidentally appends Ps 8:1 as v8
+                if is_geez and pnum == 1 and idx == 8 and cleaned.startswith("እግዚኦ ፡ እግዚእነ"):
+                    continue
                 if cleaned:
                     vs[idx] = cleaned
             out[pnum] = vs
@@ -579,6 +582,72 @@ DEAD_EOTC_URLS = {
 }
 
 
+def beautify_eotc_link_label(raw_label: str, url: str) -> str:
+    """Turn raw EOTC archive filenames/slugs into clean readable titles without changing meaning."""
+    s = html_lib.unescape(unicodedata.normalize("NFC", str(raw_label or ""))).strip()
+    if not s:
+        s = Path(urllib.parse.unquote(url)).stem
+    # Keep text already containing spaces & mixed case (except noisy lowercase slugs)
+    has_raw_prefix = bool(re.match(r"^\d{1,2}[a-z]", s))
+    if " " in s and not has_raw_prefix and s.lower() != s:
+        return s
+    tokens = s.replace("_", " ").replace("-", " ")
+    tokens = re.sub(r"^(\d{1,2})\s*([a-zA-Z])", r"\1 · \2", tokens)
+    tokens = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tokens)
+    # Split concatenated lowercase English/EOTC church words cleanly
+    for word in (
+        "theanaphora", "anaphora", "ofstmary", "oftheapostles", "ofourlord", "ourlord",
+        "liturgy", "goodfriday", "holyweek", "kidasse", "kidase", "wetsebiho",
+        "alphanaomega", "wengel", "readings", "service", "songs", "part",
+    ):
+        tokens = re.sub(word, f" {word} ", tokens, flags=re.I)
+    tokens = re.sub(r"\s+", " ", tokens).strip()
+    repls = [
+        (r"\btheanaphora\b", "The Anaphora"),
+        (r"\bofstmary\b", "of St. Mary"),
+        (r"\boftheapostles\b", "of the Apostles"),
+        (r"\bofourlord\b", "of Our Lord"),
+        (r"\bourlord\b", "Our Lord"),
+        (r"\bgoodfridayservice\b", "Good Friday Service"),
+        (r"\bholyweekreadings\b", "Holy Week Readings"),
+        (r"\bholyweeksongs\b", "Holy Week Songs"),
+        (r"\bliturgy50s\b", "Liturgy Recording"),
+        (r"\bgenakidasse\b", "Gena Qiddase"),
+        (r"\bmisakayeliturgy\b|\bmiskayeliturgy\b", "Miskaye Liturgy"),
+        (r"\b3oclock\b", "3 O'Clock"),
+    ]
+    for pat, rep in repls:
+        tokens = re.sub(pat, rep, tokens, flags=re.I)
+    tokens = re.sub(r"\s+", " ", tokens).strip()
+    return " ".join(
+        w if (w.isdigit() or w == "·" or "." in w or any("\u1200" <= c <= "\u137f" for c in w))
+        else w[0].upper() + w[1:]
+        for w in tokens.split(" ")
+        if w
+    )
+
+
+def clean_wudase_english_ocr(text: str) -> str:
+    """Fix well-known Budge PDF OCR typos in Weddase Maryam English translations."""
+    if not text:
+        return text
+    s = text
+    s = s.replace("FOR THE SIX DAY (SATURDAY)", "for the Sixth Day (Saturday)")
+    s = s.replace("was orn", "was born")
+    s = s.replace("or Redeemer", "our Redeemer")
+    s = s.replace("(or, alvation)", "(or, salvation)")
+    s = s.replace("rquireth", "requireth")
+    s = s.replace("CHRIST, the Kind", "CHRIST, the King")
+    s = re.sub(r"\b(the|with\s+Thine|of\s+the)\s+angles\b", r"\1 angels", s)
+    s = re.sub(r"\b(John\s+i\.|Romans\s+v\.|Exodus\s+iii\.)(\d+)\b", r"\1 \2", s)
+    s = s.replace(
+        "because of Thy love for man Thou hast come into the world, because of Thy love for man Thou hast come into the world.",
+        "because of Thy love for man Thou hast come into the world.",
+    )
+    s = re.sub(r"\[Rubric\]\.\s*", "[Rubric] ", s)
+    return s
+
+
 def parse_eotc_page_links(rel_path: str, page_url: str) -> list[dict]:
     html = (HTTP_DIR / rel_path).read_text(encoding="utf-8", errors="replace")
     out: list[dict] = []
@@ -589,7 +658,8 @@ def parse_eotc_page_links(rel_path: str, page_url: str) -> list[dict]:
             continue
         seen.add(url)
         ext = url.rsplit(".", 1)[-1].lower()
-        lbl = clean_html_fragment(inner) or Path(urllib.parse.unquote(href)).stem
+        raw_lbl = clean_html_fragment(inner) or Path(urllib.parse.unquote(href)).stem
+        lbl = beautify_eotc_link_label(raw_lbl, url)
         item: dict = {"label": lbl, "url": url, "format": ext}
         if ext == "wma":
             item["needsTranscode"] = True
@@ -707,7 +777,7 @@ def build_liturgy(profile: str) -> list[dict]:
         content = src.get("content", {})
         ge = clean_escaped_prayer_text(content.get("ge", ""))
         am = clean_escaped_prayer_text(content.get("am", ""))
-        en = clean_escaped_prayer_text(content.get("en", ""))
+        en = clean_wudase_english_ocr(clean_escaped_prayer_text(content.get("en", "")))
         # Avoid short English placeholders on sections lacking English body translations
         if en and len(en) < 40 and en.upper() == en:
             en = ""
@@ -721,7 +791,7 @@ def build_liturgy(profile: str) -> list[dict]:
         sec_obj: dict = {
             "id": k,
             "title": {
-                "en": clean_text(titles.get("en", k.replace("_", " ").title())),
+                "en": clean_wudase_english_ocr(clean_text(titles.get("en", k.replace("_", " ").title()))),
                 "am": clean_text(titles.get("am", "")),
                 "gez": clean_text(titles.get("ge", "")),
             },
@@ -889,6 +959,10 @@ def build_liturgy(profile: str) -> list[dict]:
             lines = day.get("lines", [])
             gez_text = "\n\n".join(clean_text(ln.get("geez", "")) for ln in lines if clean_text(ln.get("geez", "")))
             am_text = "\n\n".join(clean_text(ln.get("amharic", "")) for ln in lines if clean_text(ln.get("amharic", "")))
+            # Fix upstream OCR header typo on Hidar 21 & strip trailing OCR glyph artifact
+            if m_idx == 3 and dnum == 21 and gez_text:
+                gez_text = re.sub(r"አመ፡፳ወ፬፡ለኅዳር", "አመ፡፳ወ፩፡ለኅዳር", gez_text, count=2)
+                gez_text = re.sub(r"\s+ንኘ$", "", gez_text)
             days_out.append({
                 "ethiopianMonth": m_en,
                 "monthIndex": m_idx,
@@ -1029,7 +1103,7 @@ def build_liturgy(profile: str) -> list[dict]:
         {
             "id": "qiddase",
             "title": {"en": "Ser'ate Qiddase (Divine Liturgy & 14 Anaphoras)", "am": "መጽሐፈ ቅዳሴ (፲፬ ቅዳሴያት)", "gez": "መጽሐፈ ቅዳሴ"},
-            "description": "Verified EOTC official portal Qiddase PDFs and 43 Anaphora chant MP3 recordings.",
+            "description": "Official EOTC Qiddase liturgy PDFs and Anaphora chant recordings.",
             "pdfs": [
                 {"label": "Ser'ate Qiddase (Ge'ez & Amharic PDF)", "url": "https://www.ethiopianorthodox.org/amharic/yezemametsheft/14%20kidasewoch/01%20sereat%20kidasse.pdf"},
                 *[x for x in liturgy_links if x["format"] == "pdf"],
@@ -1039,14 +1113,14 @@ def build_liturgy(profile: str) -> list[dict]:
         {
             "id": "gebre_hemamat",
             "title": {"en": "Gebre Hemamat (Holy Week & Passion Friday)", "am": "ግብረ ሕማማት", "gez": "ግብረ ሕማማት"},
-            "description": "Official EOTC Passion Friday hymns (19 MP3s + 1 live WMA track requiring transcode) and 6 Passion Week PDFs.",
+            "description": "Official EOTC Passion Friday chant recordings and Holy Week liturgy PDFs.",
             "pdfs": [x for x in passion_links if x["format"] == "pdf"],
             "audio": [x for x in passion_links if x["format"] in ("mp3", "wma")],
         },
         {
             "id": "arganon",
             "title": {"en": "Arganona Weddase (Harp of Praise)", "am": "መጽሐፈ አርጋኖን", "gez": "አርጋኖነ ውዳሴ"},
-            "description": "Official EOTC portal Ge'ez/Amharic Arganon PDF edition (no open structured JSON corpus exists online).",
+            "description": "Official EOTC Ge'ez and Amharic Arganon PDF edition.",
             "pdfs": [
                 {"label": "Metsihafe Arganon (PDF)", "url": "https://www.ethiopianorthodox.org/amharic/holybooks/metsehafearganon.pdf"}
             ],
@@ -1055,7 +1129,7 @@ def build_liturgy(profile: str) -> list[dict]:
         {
             "id": "haymanote_abew",
             "title": {"en": "Haymanote Abew (Faith of the Fathers)", "am": "ሃይማኖተ አበው", "gez": "ሃይማኖተ አበው"},
-            "description": "Official EOTC portal Haymanote Abew Ge'ez/Amharic PDF volumes (no open structured JSON corpus exists online).",
+            "description": "Official EOTC Haymanote Abew Ge'ez and Amharic patristic PDF volumes.",
             "pdfs": [
                 {"label": "Haymanote Abew Introduction (PDF)", "url": "https://www.ethiopianorthodox.org/amharic/holybooks/haimanote/01haimanoteabewuintroduction.pdf"},
                 {"label": "Haymanote Abew Part 2 (PDF)", "url": "https://www.ethiopianorthodox.org/amharic/holybooks/haimanote/02haimanoteabewu.pdf"},
