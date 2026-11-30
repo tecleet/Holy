@@ -516,7 +516,7 @@ service cloud.firestore {
 
 ## 8. GitHub Repository & CI/CD Pipeline (`tecleet`)
 
-Target repository: `https://github.com/tecleet/biblevdawit` (default branch `main`, matching `git config init.defaultbranch=main`).
+Target repository: `https://github.com/tecleet/Holy` (default branch `main`, matching `git config init.defaultbranch=main`).
 
 | Workflow | Trigger | Jobs & Commands | Secrets / Requirements |
 |---|---|---|---|
@@ -528,7 +528,7 @@ Target repository: `https://github.com/tecleet/biblevdawit` (default branch `mai
 ### Bootstrap Checklist (One-Time Setup Before First Deploy)
 1. **Authenticate Firebase CLI:** Run `npx -y firebase-tools@latest login` (or `--no-localhost`).
 2. **Create Firebase Project & Apps:** Create project (or select existing), register Web, Android, and iOS apps via `npx -y firebase-tools@latest apps:create`, fetch native configs (`apps:sdkconfig ANDROID` → `google-services.json`, `apps:sdkconfig IOS` → `GoogleService-Info.plist`), and create Standard Edition Firestore database (`--location` colocated with users).
-3. **Create GitHub Repo (`tecleet/biblevdawit`):** Since `gh` is not installed locally, create the repo in GitHub UI (or API with PAT), set `git remote add origin https://github.com/tecleet/biblevdawit.git`, push `main`, and add `FIREBASE_SERVICE_ACCOUNT` + `FIREBASE_PROJECT_ID` repository secrets.
+3. **Push to GitHub Repo (`tecleet/Holy`):** Set `git remote add origin https://github.com/tecleet/Holy.git`, push `main`, and add `FIREBASE_SERVICE_ACCOUNT` + `FIREBASE_PROJECT_ID` repository secrets.
 
 ---
 

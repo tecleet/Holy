@@ -42,10 +42,10 @@ npm run android:debug --workspace=@biblevdawit/mobile  # Build Android debug APK
 
 ## GitHub Setup & CI/CD (`tecleet`)
 
-1. Create an empty repository on GitHub under `tecleet` (for example `tecleet/biblevdawit`).
+1. Target GitHub repository: `https://github.com/tecleet/Holy` (default branch `main`).
 2. Attach the remote and push `main`:
    ```bash
-   git remote add origin https://github.com/tecleet/biblevdawit.git
+   git remote add origin https://github.com/tecleet/Holy.git
    git push -u origin main
    ```
 3. Workflows in `.github/workflows/`:
