@@ -22,3 +22,5 @@ apps/mobile/ios/App/build/
 apps/mobile/ios/App/.build/
 *.apk
 *.aab
+google-services.json
+GoogleService-Info.plist

@@ -59,23 +59,23 @@ npm run android:debug --workspace=@biblevdawit/mobile  # Build Android debug APK
 
 ## Firebase Bootstrap & Deployment
 
+Active Firebase project: **`holygod-a37e3`** ([`https://holygod-a37e3.web.app`](https://holygod-a37e3.web.app)).
+
 All Firebase commands use `npx -y firebase-tools@latest`:
 
 ```bash
-# 1. Authenticate and create or select a Firebase project
+# 1. Authenticate and attach the project (saved in .firebaserc)
 npx -y firebase-tools@latest login
-npx -y firebase-tools@latest projects:create <PROJECT_ID> --display-name "BIBLEVDAWIT"
-# Or attach an existing project:
-npx -y firebase-tools@latest use --add <PROJECT_ID>
+npx -y firebase-tools@latest use holygod-a37e3
 
 # 2. Deploy Hosting, Firestore rules/indexes, and Auth configuration
 npm run build
-npx -y firebase-tools@latest deploy --only hosting,firestore,auth --project <PROJECT_ID>
+npx -y firebase-tools@latest deploy --only hosting,firestore,auth --project holygod-a37e3
 ```
 
 ### Web Environment Variables
 
-When Firebase variables are unset, the web app runs cleanly in **local Guest mode** backed by IndexedDB. To enable cloud auth & sync, set these variables in `apps/web/.env.local` (or your CI build environment):
+Public Firebase Web SDK values for `holygod-a37e3` are committed in `apps/web/.env.production` for production builds. When Firebase variables are unset in custom builds, the web app falls back cleanly to **local Guest mode** backed by IndexedDB. To override for local dev, copy into `apps/web/.env.local`:
 
 ```bash
 VITE_FIREBASE_API_KEY=...

@@ -1,4 +1,4 @@
-const DEFAULT_REMOTE_DATA_BASE = 'https://biblevdawit.web.app';
+const DEFAULT_REMOTE_DATA_BASE = 'https://holygod-a37e3.web.app';
 
 interface CapacitorLike {
   isNativePlatform?: () => boolean;

@@ -4,7 +4,7 @@ import { KeepAwake } from '@capacitor-community/keep-awake';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 
 const PACKS_ROOT = 'biblevdawit-packs';
-const DEFAULT_REMOTE_DATA_BASE = 'https://biblevdawit.web.app';
+const DEFAULT_REMOTE_DATA_BASE = 'https://holygod-a37e3.web.app';
 
 export interface NativeAuthCredentialResult {
   provider: 'google.com' | 'apple.com';

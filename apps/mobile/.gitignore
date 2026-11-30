@@ -12,3 +12,5 @@ ios/App/.build/
 *.apk
 *.aab
 *.tsbuildinfo
+google-services.json
+GoogleService-Info.plist
