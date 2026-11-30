@@ -1,0 +1,433 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — BIBLEVDAWIT Cloud Firestore (Standard Edition)
+// ===============================================================
+//
+// All user data is strictly owner-isolated under /users/{uid}.
+// Zero PII is exposed publicly or across authenticated users.
+//
+// 1. Collection: users
+//    Document ID: {uid} (must match request.auth.uid)
+//    Fields:
+//      - uid: string (required, immutable, == uid)
+//      - displayName: string (optional, 0..60 chars)
+//      - preferredLangs: list<string> (optional, 1..3 unique items in ['en', 'am', 'gez'])
+//      - canonMode: string (optional, in ['narrow-81', 'broad-81', 'protestant-66'])
+//      - theme: string (optional, in ['system', 'light', 'dark'])
+//      - fontScale: number (optional, 0.75..2.5)
+//      - rubricRed: bool (optional)
+//      - lastRead: map (optional, exact keys: { canonId, chapter, verse })
+//          - canonId: string (2..32 chars, ^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$)
+//          - chapter: int (1..366)
+//          - verse: int (1..300)
+//      - updatedAt: timestamp (required, 2020-01-01 .. request.time + 5m)
+//
+// 2. Collection: users/{uid}/bookmarks
+//    Document ID: {bookmarkId}
+//    Fields:
+//      - uid: string (required, immutable, == uid)
+//      - canonId: string (required, 2..32 chars, ^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$)
+//      - chapter: int (required, 1..366)
+//      - verseStart: int (required, 1..300)
+//      - verseEnd: int (optional, 1..300, >= verseStart)
+//      - lang: string (required, in ['en', 'am', 'gez'])
+//      - label: string (optional, 0..120 chars)
+//      - color: string (optional, in ['gold', 'crimson', 'sapphire', 'emerald'])
+//      - createdAt: timestamp (required, immutable, 2020-01-01 .. request.time + 5m)
+//      - updatedAt: timestamp (required, >= createdAt, <= request.time + 5m)
+//
+// 3. Collection: users/{uid}/notes
+//    Document ID: {noteId}
+//    Fields:
+//      - uid: string (required, immutable, == uid)
+//      - canonId: string (required, 2..32 chars, ^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$)
+//      - chapter: int (required, 1..366)
+//      - verseStart: int (required, 1..300)
+//      - verseEnd: int (optional, 1..300, >= verseStart)
+//      - title: string (optional, 0..120 chars)
+//      - body: string (required, 1..8000 chars)
+//      - tags: list<string> (optional, 0..5 items, each 1..24 chars)
+//      - createdAt: timestamp (required, immutable, 2020-01-01 .. request.time + 5m)
+//      - updatedAt: timestamp (required, >= createdAt, <= request.time + 5m)
+//
+// 4. Collection: users/{uid}/highlights
+//    Document ID: {highlightId}
+//    Fields:
+//      - uid: string (required, immutable, == uid)
+//      - canonId: string (required, 2..32 chars, ^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$)
+//      - chapter: int (required, 1..366)
+//      - verse: int (required, 1..300)
+//      - lang: string (required, in ['en', 'am', 'gez'])
+//      - palette: string (required, in ['gold', 'rose', 'sky', 'sage'])
+//      - createdAt: timestamp (required, immutable, 2020-01-01 .. request.time + 5m)
+//      - updatedAt: timestamp (required, >= createdAt, <= request.time + 5m)
+//
+// 5. Collection: users/{uid}/playlists
+//    Document ID: {playlistId}
+//    Fields:
+//      - uid: string (required, immutable, == uid)
+//      - name: string (required, 1..80 chars)
+//      - itemCount: int (required, 0..200)
+//      - createdAt: timestamp (required, immutable, 2020-01-01 .. request.time + 5m)
+//      - updatedAt: timestamp (required, >= createdAt, <= request.time + 5m)
+//
+// 6. Collection: users/{uid}/playlists/{playlistId}/items
+//    Document ID: {itemId}
+//    Requires parent playlist document existence on create and update (batch-safe via existsAfter).
+//    Fields:
+//      - uid: string (required, immutable, == uid)
+//      - canonId: string (required, 2..32 chars, ^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$)
+//      - chapter: int (required, 1..366)
+//      - lang: string (required, in ['en', 'am', 'gez'])
+//      - order: int (required, 0..200)
+//      - createdAt: timestamp (required, immutable, 2020-01-01 .. request.time + 5m)
+//
+// 7. Collection: users/{uid}/progress
+//    Document ID: {canonId} (must match data.canonId)
+//    Fields:
+//      - uid: string (required, immutable, == uid)
+//      - canonId: string (required, immutable, == docId, 2..32 chars, ^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$)
+//      - lastChapter: int (required, 1..366)
+//      - lastVerse: int (required, 1..300)
+//      - audioSec: number (optional, 0..86400)
+//      - completedMask: string (optional, 1..128 lowercase hex chars ^[0-9a-f]{1,128}$ covering up to 512 chapters/days)
+//      - updatedAt: timestamp (required, 2020-01-01 .. request.time + 5m)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny for all unmatched paths and subcollections.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated()
+        && resource != null
+        && resource.data.uid is string
+        && resource.data.uid == request.auth.uid;
+    }
+
+    function uidUnchanged() {
+      return isAuthenticated()
+        && 'uid' in request.resource.data
+        && request.resource.data.uid is string
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return isDocOwner()
+        && 'uid' in request.resource.data
+        && request.resource.data.uid is string
+        && request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidLang(lang) {
+      return lang is string && lang in ['en', 'am', 'gez'];
+    }
+
+    // Accepts USFM Bible book codes (e.g. GEN, 1MEQ, PS2) and liturgical IDs
+    // (e.g. wudase-mon, anqetse-berhan, senkessar, gitsawe) up to 32 chars.
+    function isValidCanonId(canonId) {
+      return canonId is string
+        && canonId.size() >= 2
+        && canonId.size() <= 32
+        && canonId.matches('^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$');
+    }
+
+    // Covers 150+1 Psalms, 108 ch 1 Enoch, and 366-day Misbak/Gitsawe/Senkessar.
+    function isValidChapter(chapter) {
+      return chapter is int && chapter >= 1 && chapter <= 366;
+    }
+
+    function isValidVerse(verse) {
+      return verse is int && verse >= 1 && verse <= 300;
+    }
+
+    // Allows serverTimestamp() and offline-queued/migrated timestamps from
+    // 2020-01-01 onward while blocking epoch-0 or far-future sorting abuse.
+    function isValidTimestamp(ts) {
+      return ts is timestamp
+        && ts >= timestamp.date(2020, 1, 1)
+        && ts <= request.time + duration.value(5, 'm');
+    }
+
+    function isValidVerseSpan(d) {
+      return isValidVerse(d.verseStart)
+        && (!('verseEnd' in d) || (isValidVerse(d.verseEnd) && d.verseEnd >= d.verseStart));
+    }
+
+    function isValidPreferredLangs(langs) {
+      return langs is list
+        && langs.size() >= 1
+        && langs.size() <= 3
+        && langs.hasOnly(['en', 'am', 'gez'])
+        && (langs.size() == 1
+          || (langs.size() == 2 && langs[0] != langs[1])
+          || (langs.size() == 3 && langs.hasAll(['en', 'am', 'gez'])));
+    }
+
+    function isValidLastRead(lastRead) {
+      return lastRead is map
+        && lastRead.keys().hasOnly(['canonId', 'chapter', 'verse'])
+        && lastRead.keys().hasAll(['canonId', 'chapter', 'verse'])
+        && isValidCanonId(lastRead.canonId)
+        && isValidChapter(lastRead.chapter)
+        && isValidVerse(lastRead.verse);
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 5
+        && (tags.size() < 1 || validStringLength(tags[0], 1, 24))
+        && (tags.size() < 2 || validStringLength(tags[1], 1, 24))
+        && (tags.size() < 3 || validStringLength(tags[2], 1, 24))
+        && (tags.size() < 4 || validStringLength(tags[3], 1, 24))
+        && (tags.size() < 5 || validStringLength(tags[4], 1, 24));
+    }
+
+    function playlistExistsAfter(uid, playlistId) {
+      return existsAfter(/databases/$(database)/documents/users/$(uid)/playlists/$(playlistId));
+    }
+
+    // ===============================================================
+    // Domain Validators (Applied on BOTH create and update)
+    // ===============================================================
+
+    function isValidUserPrefs(uid) {
+      let d = request.resource.data;
+      return hasOnlyAllowedFields([
+          'uid', 'displayName', 'preferredLangs', 'canonMode',
+          'theme', 'fontScale', 'rubricRed', 'lastRead', 'updatedAt'
+        ])
+        && hasRequiredFields(['uid', 'updatedAt'])
+        && d.uid == uid
+        && (!('displayName' in d) || validStringLength(d.displayName, 0, 60))
+        && (!('preferredLangs' in d) || isValidPreferredLangs(d.preferredLangs))
+        && (!('canonMode' in d) || (d.canonMode is string && d.canonMode in ['narrow-81', 'broad-81', 'protestant-66']))
+        && (!('theme' in d) || (d.theme is string && d.theme in ['system', 'light', 'dark']))
+        && (!('fontScale' in d) || (d.fontScale is number && d.fontScale >= 0.75 && d.fontScale <= 2.5))
+        && (!('rubricRed' in d) || d.rubricRed is bool)
+        && (!('lastRead' in d) || isValidLastRead(d.lastRead))
+        && isValidTimestamp(d.updatedAt);
+    }
+
+    function isValidBookmark(uid) {
+      let d = request.resource.data;
+      return hasOnlyAllowedFields([
+          'uid', 'canonId', 'chapter', 'verseStart', 'verseEnd',
+          'lang', 'label', 'color', 'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields(['uid', 'canonId', 'chapter', 'verseStart', 'lang', 'createdAt', 'updatedAt'])
+        && d.uid == uid
+        && isValidCanonId(d.canonId)
+        && isValidChapter(d.chapter)
+        && isValidVerseSpan(d)
+        && isValidLang(d.lang)
+        && (!('label' in d) || validStringLength(d.label, 0, 120))
+        && (!('color' in d) || (d.color is string && d.color in ['gold', 'crimson', 'sapphire', 'emerald']))
+        && isValidTimestamp(d.createdAt)
+        && isValidTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidNote(uid) {
+      let d = request.resource.data;
+      return hasOnlyAllowedFields([
+          'uid', 'canonId', 'chapter', 'verseStart', 'verseEnd',
+          'title', 'body', 'tags', 'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields(['uid', 'canonId', 'chapter', 'verseStart', 'body', 'createdAt', 'updatedAt'])
+        && d.uid == uid
+        && isValidCanonId(d.canonId)
+        && isValidChapter(d.chapter)
+        && isValidVerseSpan(d)
+        && (!('title' in d) || validStringLength(d.title, 0, 120))
+        && validStringLength(d.body, 1, 8000)
+        && (!('tags' in d) || isValidTags(d.tags))
+        && isValidTimestamp(d.createdAt)
+        && isValidTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidHighlight(uid) {
+      let d = request.resource.data;
+      return hasOnlyAllowedFields([
+          'uid', 'canonId', 'chapter', 'verse', 'lang',
+          'palette', 'createdAt', 'updatedAt'
+        ])
+        && hasRequiredFields(['uid', 'canonId', 'chapter', 'verse', 'lang', 'palette', 'createdAt', 'updatedAt'])
+        && d.uid == uid
+        && isValidCanonId(d.canonId)
+        && isValidChapter(d.chapter)
+        && isValidVerse(d.verse)
+        && isValidLang(d.lang)
+        && d.palette is string && d.palette in ['gold', 'rose', 'sky', 'sage']
+        && isValidTimestamp(d.createdAt)
+        && isValidTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidPlaylist(uid) {
+      let d = request.resource.data;
+      return hasOnlyAllowedFields(['uid', 'name', 'itemCount', 'createdAt', 'updatedAt'])
+        && hasRequiredFields(['uid', 'name', 'itemCount', 'createdAt', 'updatedAt'])
+        && d.uid == uid
+        && validStringLength(d.name, 1, 80)
+        && d.itemCount is int && d.itemCount >= 0 && d.itemCount <= 200
+        && isValidTimestamp(d.createdAt)
+        && isValidTimestamp(d.updatedAt)
+        && d.updatedAt >= d.createdAt;
+    }
+
+    function isValidPlaylistItem(uid) {
+      let d = request.resource.data;
+      return hasOnlyAllowedFields(['uid', 'canonId', 'chapter', 'lang', 'order', 'createdAt'])
+        && hasRequiredFields(['uid', 'canonId', 'chapter', 'lang', 'order', 'createdAt'])
+        && d.uid == uid
+        && isValidCanonId(d.canonId)
+        && isValidChapter(d.chapter)
+        && isValidLang(d.lang)
+        && d.order is int && d.order >= 0 && d.order <= 200
+        && isValidTimestamp(d.createdAt);
+    }
+
+    function isValidProgress(uid, canonId) {
+      let d = request.resource.data;
+      return hasOnlyAllowedFields([
+          'uid', 'canonId', 'lastChapter', 'lastVerse',
+          'audioSec', 'completedMask', 'updatedAt'
+        ])
+        && hasRequiredFields(['uid', 'canonId', 'lastChapter', 'lastVerse', 'updatedAt'])
+        && d.uid == uid
+        && d.canonId == canonId
+        && isValidCanonId(d.canonId)
+        && isValidChapter(d.lastChapter)
+        && isValidVerse(d.lastVerse)
+        && (!('audioSec' in d) || (d.audioSec is number && d.audioSec >= 0 && d.audioSec <= 86400))
+        && (!('completedMask' in d) || (d.completedMask is string && d.completedMask.matches('^[0-9a-f]{1,128}$')))
+        && isValidTimestamp(d.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules (Strict Owner Isolation)
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && uidUnchanged()
+        && isValidUserPrefs(uid);
+      allow update: if isOwner(uid)
+        && uidNotModified()
+        && areImmutableFieldsUnchanged(['uid'])
+        && isValidUserPrefs(uid);
+      allow delete: if isOwner(uid);
+
+      match /bookmarks/{bookmarkId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && uidUnchanged()
+          && isValidBookmark(uid);
+        allow update: if isOwner(uid)
+          && uidNotModified()
+          && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+          && isValidBookmark(uid);
+        allow delete: if isOwner(uid);
+      }
+
+      match /notes/{noteId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && uidUnchanged()
+          && isValidNote(uid);
+        allow update: if isOwner(uid)
+          && uidNotModified()
+          && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+          && isValidNote(uid);
+        allow delete: if isOwner(uid);
+      }
+
+      match /highlights/{highlightId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && uidUnchanged()
+          && isValidHighlight(uid);
+        allow update: if isOwner(uid)
+          && uidNotModified()
+          && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+          && isValidHighlight(uid);
+        allow delete: if isOwner(uid);
+      }
+
+      match /playlists/{playlistId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && uidUnchanged()
+          && isValidPlaylist(uid);
+        allow update: if isOwner(uid)
+          && uidNotModified()
+          && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+          && isValidPlaylist(uid);
+        allow delete: if isOwner(uid);
+
+        match /items/{itemId} {
+          allow read: if isOwner(uid);
+          allow create: if isOwner(uid)
+            && uidUnchanged()
+            && playlistExistsAfter(uid, playlistId)
+            && isValidPlaylistItem(uid);
+          allow update: if isOwner(uid)
+            && uidNotModified()
+            && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+            && playlistExistsAfter(uid, playlistId)
+            && isValidPlaylistItem(uid);
+          allow delete: if isOwner(uid);
+        }
+      }
+
+      match /progress/{canonId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && uidUnchanged()
+          && isValidProgress(uid, canonId);
+        allow update: if isOwner(uid)
+          && uidNotModified()
+          && areImmutableFieldsUnchanged(['uid', 'canonId'])
+          && isValidProgress(uid, canonId);
+        allow delete: if isOwner(uid);
+      }
+    }
+  }
+}

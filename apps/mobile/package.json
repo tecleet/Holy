@@ -1,0 +1,36 @@
+{
+  "name": "@biblevdawit/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.config.json --noEmit",
+    "build": "tsc -p tsconfig.json",
+    "sync:corpus": "node scripts/sync-starter-corpus.mjs",
+    "cap:sync": "node scripts/sync-starter-corpus.mjs && npx cap sync",
+    "android:debug": "node scripts/build-android.mjs assembleDebug",
+    "android:release": "node scripts/build-android.mjs bundleRelease"
+  },
+  "dependencies": {
+    "@biblevdawit/core": "*",
+    "@capacitor-community/keep-awake": "^8.0.1",
+    "@capacitor-firebase/authentication": "^8.6.0",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/ios": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "typescript": "^5.8.3"
+  }
+}

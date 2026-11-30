@@ -1,0 +1,15 @@
+{
+  "name": "@biblevdawit/data-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic trilingual EOTC Bible, Mezmure Dawit, Liturgy, Audio, and Search index compilation pipeline",
+  "scripts": {
+    "fetch": "python3 fetch-sources.py",
+    "build": "python3 build-corpus.py --profile full-nc && python3 build-search.py",
+    "build:pd": "python3 build-corpus.py --profile pd-apache-only && python3 build-search.py",
+    "verify": "node verify-corpus.mjs",
+    "verify:data": "node verify-corpus.mjs",
+    "tts": "node generate-tts.mjs"
+  }
+}

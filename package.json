@@ -1,0 +1,22 @@
+{
+  "name": "biblevdawit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=@biblevdawit/core && ([ ! -f apps/web/package.json ] || npm run build --workspace=apps/web)",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "verify:data": "npm run verify --workspace=@biblevdawit/data-pipeline",
+    "cap:sync": "npm run build && ([ ! -f apps/mobile/package.json ] || npm run cap:sync --workspace=apps/mobile)"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}

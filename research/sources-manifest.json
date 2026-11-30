@@ -1,0 +1,1057 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-11-27T08:22:00Z",
+  "workspace": "/Users/guest2/Desktop/BIBLEVDAWIT",
+  "scope": {
+    "tradition": "Ethiopian Orthodox Tewahedo Church (EOTC)",
+    "languages_evaluated": ["en", "am", "gez"],
+    "domains": [
+      "EOTC 81-Book Bible Canon (Old Testament + Deuterocanonical/Ethiopic + New Testament)",
+      "Mezmure Dawit (Psalms of David + Psalm 151 + Misbak)",
+      "EOTC Liturgical & Prayer Books (Weddase Maryam, Anqetse Berhan, Arganon, Gebre Hemamat, Qiddase, Senkessar, Haymanote Abew, Seatat, Gitsawe, Melka'a)",
+      "Audio Recordings & TTS Feasibility"
+    ],
+    "verification_policy": "All URLs, GitHub repositories, API endpoints, JSON payloads, Ethiopic Unicode ranges, and MP3/M4A/WMA/PDF headers were tested live via curl/git/python3 on 2026-11-27."
+  },
+  "summary_metrics": {
+    "verified_sources_cataloged": 22,
+    "canonical_bible_coverage": {
+      "standard_66_books": {
+        "english": "66/66 books (BSB / WEBBE / KJV Public Domain via HelloAO & eBible.org)",
+        "amharic": "66/66 books (1962/1980/1988 Amharic via henaorth16, HelloAO amh_amh, magna25, sinq)",
+        "geez": "66/66 books via cpradmin/ethiopian-bible (CC BY-NC-SA 4.0) + Tau Biblia Aethiopica (NonCommercial: Octateuch, Psalms, full NT); 12/66 partial in biniama (Apache-2.0)",
+        "audio_english": "66/66 books, 1,189 chapters (eBible eng-webbe Public Domain MP3s + Wordproject English)",
+        "audio_amharic": "66/66 books, 1,189 chapters (Wordproject audio/17 + kalelbethel-kalkord/bible-app-assets)",
+        "audio_geez": "0/66 full chapter recordings (none exist online; partial Misbak/Qiddase chants only)"
+      },
+      "deuterocanonical_and_ethiopic_books": {
+        "amharic": "17+ extra EOTC books verified in henaorth16/80-weahadu (Kufale, 1 Enoch, Ezra Sutuel, Ezra Kale, Tobit, Judith, 1-3 Meqabyan, Admonition/Tegsas, Wisdom, Sirach, Baruch, Letter of Jeremiah, 4 Baruch, Clement, Didascalia) + Greek Esther/Daniel expansions",
+        "geez": "Verified in cpradmin/ethiopian-bible (CC BY-NC-SA 4.0): 1En, Jub, 1-3Meq, Tob, Jdt, Sir, Wis, 4Bar, ApEz, Ps 151, Sinodos, Clement, Testament of Our Lord",
+        "english": "16 Deuterocanon books in Public Domain via eBible eng-webbe (Tob, Jdt, ESG, DAG, Wis, Sir, Bar+LJE, 1-2Es, Man, Ps 151) + Archive.org CC0 1-3 Meqabyan + PD Wikisource/Pseudepigrapha 1 Enoch & Jubilees + EarlyChristianWritings 1 Clement & Didascalia; 4 Baruch English only in cpradmin (CC BY-NC-SA 4.0)",
+        "audio_english": "15 Deuterocanon books (213 MP3 chapters incl. Psalm 151 via eBible eng-webbe/mp3) + LibriVox Jubilees (50 MP3s) + Archive 1 Enoch (24 MP3s)",
+        "audio_amharic": "0/17 Deuterocanonical/Ethiopic books (no open Amharic recordings exist)",
+        "audio_geez": "0/17 Deuterocanonical/Ethiopic books"
+      },
+      "mezmure_dawit_psalms": {
+        "text_trilingual": "150/150 Psalms in English, Amharic, and Ge'ez + verse crosswalk + 366-day Ge'ez Misbak in Keflemariam/mezmure-dawit; Psalm 151 in cpradmin (Ge'ez), dawitbaslyos (Amharic), eBible eng-webbe PS2 (English)",
+        "audio_amharic": "150/150 chapters via yonatannnn/psalms Cloudflare R2 M4A (141.5 MB timestamped) AND 150/150 chapter MP3s via Wordproject (audio/17/19/1..150.mp3)",
+        "audio_english": "150/150 chapters + Psalm 151 via eBible eng-webbe (Public Domain, incl. eng-webbe_056_Psalm151.mp3) AND 150 chapters via Wordproject (audio/1/19/1..150.mp3)",
+        "audio_geez": "No full 150-psalm Ge'ez reading; 893 annual liturgical Misbak audio chants (771 MP3 + 122 WMA, plus 24 PDFs = 917 links) on ethiopianorthodox.org"
+      }
+    }
+  },
+  "sources": [
+    {
+      "id": "henaorth16-80-weahadu",
+      "name": "henaorth16/80-weahadu",
+      "category": "bible_81_canon",
+      "url": "https://github.com/henaorth16/80-weahadu",
+      "tested_urls": [
+        {
+          "url": "https://raw.githubusercontent.com/henaorth16/80-weahadu/main/data/am/16-enoch.json",
+          "http_status": 200,
+          "content_type": "text/plain; charset=utf-8"
+        },
+        {
+          "url": "https://github.com/henaorth16/80-weahadu.git",
+          "git_clone_status": "success",
+          "verified_files_in_data_am": 83
+        }
+      ],
+      "format": "JSON (per-book data/am/*.json, minified/singleChapter/*.json, single bundle minified/80-weahadu.json 11.9 MB)",
+      "license": "Unspecified (no LICENSE file in repo)",
+      "commercial_ok": "unclear_no_license",
+      "book_count": 83,
+      "chapter_count": 1522,
+      "verse_count": 42139,
+      "languages": {
+        "en": {"available": false, "books": 0},
+        "am": {
+          "available": true,
+          "books": 83,
+          "notes": "Covers full 81-book EOTC canon plus Clement (82) and Didascalia (83). Includes Genesis ch 1 & 7, Kufale (34 ch), Enoch (42 ch), Ezra Sutuel (13 ch), Ezra Kale (9 ch), Tobit (14 ch), Judith (16 ch), Esther (11 ch), 1-3 Meqabyan (36/21/10 ch, mislabeled English 'Maccabees'), Psalms (150 ch), Admonition (6 ch), Wisdom (19 ch), Sirach (51 ch), Baruch (5 ch), Terefe Ermias (1 ch), Terefe Baruch (5 ch), Daniel (14 ch), Clement (12 ch), Didascalia (43 ch). Zero UTF-8 replacement chars."
+        },
+        "gez": {"available": false, "books": 0}
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "No LICENSE file present in repository.",
+        "24-1 maccabees.json, 25-2 maccabees.json, and 26-3 maccabees.json actually contain Ethiopian 1-3 Meqabyan (verified via 'ጺሩጻይዳን' opening in ch 1), not Greek Maccabees; English title metadata must be corrected to Meqabyan.",
+        "Psalms uses 150-chapter Protestant numbering (Ps 9 and Ps 10 separate); omits Psalm 151.",
+        "README mentions /home/melaku/EOTCOpenSource/81-ahadu; EOTCOpenSource/80-weahadu release URLs are 404."
+      ],
+      "recommended_role": "Primary Amharic 81+2 book corpus reference (requires license clarification or UBS/source verification before commercial redistribution)"
+    },
+    {
+      "id": "cpradmin-ethiopian-bible",
+      "name": "cpradmin/ethiopian-bible",
+      "category": "bible_81_canon",
+      "url": "https://github.com/cpradmin/ethiopian-bible",
+      "tested_urls": [
+        {
+          "url": "https://raw.githubusercontent.com/cpradmin/ethiopian-bible/master/data/canon.json",
+          "http_status": 200,
+          "content_type": "text/plain; charset=utf-8"
+        },
+        {
+          "url": "https://github.com/cpradmin/ethiopian-bible.git",
+          "git_clone_status": "success",
+          "tar_members_json": 1819
+        }
+      ],
+      "format": "tar.gz of 1,819 per-chapter JSON files (data/ethiopian-bible-chapters.tar.gz) + index/canon/books JSON + Markdown",
+      "license": "CC-BY-NC-SA-4.0",
+      "commercial_ok": false,
+      "book_count": 84,
+      "verse_count": 37136,
+      "languages": {
+        "en": {
+          "available": "partial",
+          "books": 4,
+          "notes": "Only 4 of 84 books have non-empty English 'translation': 1En (1052/1058 verses, R.H. Charles), 4Bar (9/9 chapter blobs), KN/Kebra Nagast (118/119), Jub (50/1136 verses, verse 1 per chapter only)."
+        },
+        "am": {"available": false, "books": 0},
+        "gez": {
+          "available": true,
+          "books": 84,
+          "verses": 37136,
+          "notes": "100% Ge'ez text + word-by-word Latin transliteration across 84 books: 66 protocanonical (incl. Dan 14 ch, Esth 13 ch, Ps 151 ch) + 1En (108 ch), Jub (50 ch), 1Meq (36 ch), 2Meq (21 ch), 3Meq (21 ch), Tob (14 ch), Jdt (16 ch), Sir (51 ch), Wis (19 ch), 4Bar (9 ch), ApEz (10 ch), Sinod (36 ch), Clem (67 ch), TestLd (60 ch), KN (119 ch), Lef (7 ch), MysHE (7 ch), Teach (5 ch), Synax (1 ch)."
+        }
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "CC BY-NC-SA 4.0 prohibits commercial use and enforces ShareAlike on derivatives.",
+        "Psalms uses LXX/Ge'ez numbering (Ps 9 merges 9+10 = 42 verses; Ps 113 merges 114+115; Ps 147 splits; includes Ps 151).",
+        "4Bar, Sinod, Clem, TestLd, KN store each chapter as a single verse object (v=1 per chapter).",
+        "Omits standalone Baruch (5 ch), Proverbs Admonition split (Tegsas), and Didascalia, while including non-biblical Kebra Nagast & Lefafa Sedq in canon.json."
+      ],
+      "recommended_role": "Most complete structured Ge'ez 81-book JSON corpus (non-commercial builds only unless alternate license obtained)"
+    },
+    {
+      "id": "biniama-ethiopic-bible-data",
+      "name": "biniama/ethiopic-bible-data",
+      "category": "bible_66_trilingual",
+      "url": "https://github.com/biniama/ethiopic-bible-data",
+      "tested_urls": [
+        {
+          "url": "https://raw.githubusercontent.com/biniama/ethiopic-bible-data/main/data/old-testament/19-psalms.json",
+          "http_status": 200
+        },
+        {
+          "url": "https://codeload.github.com/biniama/ethiopic-bible-data/tar.gz/refs/heads/main",
+          "http_status": 200,
+          "bytes": 27262976
+        }
+      ],
+      "format": "Per-book JSON (66 files) + minified JSON/gzip bundles",
+      "license": "Apache-2.0 (code/repo; text scraped from ethiopicbible.com, README defers to source terms)",
+      "commercial_ok": "unclear_scraped_source",
+      "book_count": 66,
+      "chapter_count": 1187,
+      "verse_count": 31280,
+      "languages": {
+        "en": {"available": true, "books": 66, "verses": 31029, "notes": "KJV-style English; Genesis ch 1 & 7 missing"},
+        "am": {"available": true, "books": 66, "verses": 31002, "notes": "Genesis ch 1 & 7 missing"},
+        "gez": {
+          "available": "partial",
+          "books": 12,
+          "verses": 11974,
+          "notes": "IMPORTANT: Despite README claiming full 3-language support, Ge'ez is ONLY present in 12 OT books (01-Genesis through 11-1 Kings + 19-Psalms). 0/27 New Testament books and 0/27 remaining OT books have Ge'ez text."
+        }
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "01-genesis.json is missing Chapter 1 and Chapter 7 (only 48 chapters present, causing total 1,187 chapters instead of 1,189).",
+        "Ge'ez (`gez`) is empty in 54 of 66 books (all 27 NT books and 27 OT books).",
+        "66 books only (no Deuterocanonical/Ethiopic books)."
+      ],
+      "recommended_role": "Supplementary OT Ge'ez/Amharic/English verse-alignment reference (do NOT use standalone due to missing Gen 1 & 7 and missing NT Ge'ez)"
+    },
+    {
+      "id": "dawitbaslyos-eotc-bible-study",
+      "name": "dawitbaslyos/EOTC-Bible-Study",
+      "category": "bible_81_canon",
+      "url": "https://github.com/dawitbaslyos/EOTC-Bible-Study",
+      "tested_urls": [
+        {
+          "url": "https://raw.githubusercontent.com/dawitbaslyos/EOTC-Bible-Study/main/public/data/wudase-liturgy.json",
+          "http_status": 200
+        },
+        {
+          "url": "https://github.com/dawitbaslyos/EOTC-Bible-Study.git",
+          "git_clone_status": "success"
+        }
+      ],
+      "format": "Monolithic JSON (public/data/bible-content.json 8.18 MB, wudase-liturgy.json 172 KB, 80-weahadu.json 9.6 KB)",
+      "license": "Unspecified (no LICENSE file)",
+      "commercial_ok": "unclear_no_license",
+      "book_count": 81,
+      "languages": {
+        "en": {"available": false, "books": 0, "notes": "README claims Ge'ez/Amharic/English, but bible-content.json has verse keys ['text','verse'] in Amharic only, and wudase-liturgy.json has empty english:'' strings."},
+        "am": {"available": true, "books": 81, "notes": "81 non-empty books in bible-content.json including Psalms (151 ch) and 1-3 Meqabyan (36/21/10 ch)."},
+        "gez": {"available": "liturgy_only", "books": 0, "notes": "Ge'ez present in wudase-liturgy.json and yewedesewamelaket.json, NOT in bible-content.json."}
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "bible-content.json is Amharic-only despite README trilingual claim.",
+        "80-weahadu.json metadata file only lists 71 books and mislabels 1ma as 16 chapters (inconsistent with bible-content.json).",
+        "No LICENSE file."
+      ],
+      "recommended_role": "Cross-check Amharic Psalm 151 (151 ch in bible-content.json); inferior to henaorth16 for clean per-book chunking"
+    },
+    {
+      "id": "eotcopensource-bible-mobile-app",
+      "name": "EOTCOpenSource/bible_mobile_app",
+      "category": "bible_81_canon",
+      "url": "https://github.com/EOTCOpenSource/bible_mobile_app",
+      "tested_urls": [
+        {
+          "url": "https://80-weahadu.vercel.app/",
+          "http_status": 404
+        },
+        {
+          "url": "https://github.com/EOTCOpenSource/80-weahadu/releases",
+          "http_status": 404
+        },
+        {
+          "url": "https://github.com/EOTCOpenSource/bible_mobile_app.git",
+          "git_clone_status": "success"
+        }
+      ],
+      "format": "Flutter app assets: introductions.json (118 KB), ethiopian_daily_verses.json (22 KB), 62-2_corinthians.json (58 KB), 12 Ethiopic TTF fonts",
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "commercial_ok": false,
+      "book_count": 1,
+      "languages": {
+        "en": {"available": false},
+        "am": {"available": "partial", "notes": "Only 1 sample Bible book shipped in repo (62-2_corinthians.json) + full 81-book Amharic introductions.json; remote edition host 80-weahadu.vercel.app & GitHub releases return 404."},
+        "gez": {"available": false}
+      },
+      "audio": {"available": false, "notes": "Integrates paid third-party Addis AI TTS API (api.addisassistant.com) requiring user API key."},
+      "verified_caveats": [
+        "PolyForm Noncommercial 1.0.0 license.",
+        "Remote 80-weahadu edition download endpoints return HTTP 404."
+      ],
+      "recommended_role": "Reference for Ethiopic font pairings and Ethiopian daily verse calendar mapping (avoid depending on dead remote URLs)"
+    },
+    {
+      "id": "helloao-bible-api",
+      "name": "HelloAO Free Bible API",
+      "category": "bible_66_api",
+      "url": "https://bible.helloao.org/",
+      "tested_urls": [
+        {
+          "url": "https://bible.helloao.org/api/available_translations.json",
+          "http_status": 200,
+          "bytes": 1255973
+        },
+        {
+          "url": "https://bible.helloao.org/api/BSB/books.json",
+          "http_status": 200,
+          "bytes": 36019
+        },
+        {
+          "url": "https://bible.helloao.org/api/BSB/PSA/1.json",
+          "http_status": 200,
+          "bytes": 3892
+        },
+        {
+          "url": "https://bible.helloao.org/api/amh_amh/books.json",
+          "http_status": 200,
+          "bytes": 36433
+        },
+        {
+          "url": "https://bible.helloao.org/api/amh_amh/PSA/1.json",
+          "http_status": 200,
+          "bytes": 3099
+        }
+      ],
+      "format": "Static REST JSON API (per-chapter, per-book, and complete.json bundles)",
+      "license": "Per-translation: BSB/eng_web/eng_kjv/eng_lxx are Public Domain (commercialUse: allowed); amh_amh is UBS 1962/2003 Non-Commercial (commercialUse: not-allowed)",
+      "commercial_ok": true,
+      "book_count": 66,
+      "languages": {
+        "en": {"available": true, "books": 66, "notes": "BSB (31,086 v), eng_web (66 books), eng_kjv (66 books), eng_lxx (39 OT books) — all Public Domain."},
+        "am": {"available": true, "books": 66, "notes": "amh_amh (1962 Amharic Bible via eBible/Wordproject); Non-Commercial UBS terms."},
+        "gez": {"available": false, "books": 0}
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "Zero translations with >66 books (no Deuterocanonical/Ethiopic books).",
+        "amh_amh carries UBS non-commercial restriction."
+      ],
+      "recommended_role": "Primary clean Public Domain English (BSB / WEB) 66-book JSON ingestion source + reference Amharic 66-book USFM-aligned schema"
+    },
+    {
+      "id": "ebible-eng-webbe",
+      "name": "eBible.org — World English Bible British Edition with Deuterocanon (eng-webbe)",
+      "category": "deuterocanon_english_and_audio",
+      "url": "https://ebible.org/eng-webbe/",
+      "tested_urls": [
+        {
+          "url": "https://ebible.org/eng-webbe/",
+          "http_status": 200,
+          "bytes": 8176
+        },
+        {
+          "url": "https://ebible.org/eng-webbe/copyright.htm",
+          "http_status": 200,
+          "bytes": 3361
+        },
+        {
+          "url": "https://ebible.org/Scriptures/eng-webbe_html.zip",
+          "http_status": 200,
+          "content_type": "application/zip",
+          "content_length_bytes": 5223665
+        },
+        {
+          "url": "https://ebible.org/eng-webbe/mp3/",
+          "http_status": 200,
+          "bytes": 101126
+        },
+        {
+          "url": "https://ebible.org/eng-webbe/mp3/eng-webbe_045_WIS_01.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 573430
+        },
+        {
+          "url": "https://ebible.org/eng-webbe/mp3/eng-webbe_046_SIR_01.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 746902
+        },
+        {
+          "url": "https://ebible.org/eng-webbe/mp3/eng-webbe_056_Psalm151.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 228179
+        }
+      ],
+      "format": "HTML zip (5.2 MB), EPUB, SWORD zip, MP3 (1,402 files across 81 books + eng-webbe_mp3.zip)",
+      "license": "Public Domain (World English Bible British Edition)",
+      "commercial_ok": true,
+      "book_count": 82,
+      "languages": {
+        "en": {
+          "available": true,
+          "books": 82,
+          "notes": "66 protocanonical + 16 Deuterocanonical/Orthodox books: Tobit (14 ch), Judith (16 ch), Greek Esther (ESG), Greek Daniel/Susanna/Bel/Azariah (DAG), Wisdom (19 ch), Sirach (51 ch), Baruch+Letter of Jeremiah (BAR 6 ch), 1-4 Maccabees (Greek), 1 Esdras (9 ch), 2 Esdras (16 ch), Prayer of Manasseh (1 ch), Psalm 151 (PS2)."
+        },
+        "am": {"available": false},
+        "gez": {"available": false}
+      },
+      "audio": {
+        "available": true,
+        "language": "en",
+        "total_mp3_files": 1402,
+        "books_with_audio": 81,
+        "notes": "Includes 66 protocanonical books (1,189 MP3s) PLUS 15 Deuterocanonical books (213 MP3s: TOB 14, JDT 16, ESG 10, DAG 14, WIS 19, SIR 51, BAR 6, 1MA 16, 2MA 15, 1ES 9, MAN 1, PS2/Psalm151 1 [eng-webbe_056_Psalm151.mp3], 3MA 7, 2ES 16, 4MA 18). Standalone LJE audio is covered inside BAR 6."
+      },
+      "verified_caveats": [
+        "1-3 Maccabees in eng-webbe are Greek Maccabees, NOT Ethiopian 1-3 Meqabyan.",
+        "Does not contain 1 Enoch, Jubilees, 4 Baruch, Clement, Sinodos, or Didascalia."
+      ],
+      "recommended_role": "Primary Public Domain English text + human MP3 audio source for all 66 protocanonical + 15 overlapping EOTC Deuterocanonical books (including Psalm 151)"
+    },
+    {
+      "id": "ia-three-books-of-meqabyan-cc0",
+      "name": "Internet Archive: The Three Books of Meqabyan (CC0 1.0 English Translation)",
+      "category": "deuterocanon_english",
+      "url": "https://archive.org/details/three-books-of-meqabyan-cc0-translation",
+      "tested_urls": [
+        {
+          "url": "https://archive.org/download/three-books-of-meqabyan-cc0-translation/Three_Books_of_Meqabyan.epub",
+          "http_status": 200,
+          "content_type": "application/epub+zip",
+          "content_length_bytes": 168736
+        },
+        {
+          "url": "https://archive.org/download/three-books-of-meqabyan-cc0-translation/Meqabyan_Geez_Amharic_parallel.epub",
+          "http_status": 200,
+          "content_type": "application/epub+zip",
+          "content_length_bytes": 178026
+        }
+      ],
+      "format": "EPUB, PDF, djvu.txt, Markdown apparatus",
+      "license": "CC0-1.0 (Public Domain Dedication)",
+      "commercial_ok": true,
+      "book_count": 3,
+      "languages": {
+        "en": {"available": true, "books": 3, "notes": "1 Meqabyan (36 ch), 2 Meqabyan (21 ch), 3 Meqabyan (10 ch) translated from EOTC Amharic text."},
+        "am": {"available": true, "books": 3, "notes": "Included in Meqabyan_Geez_Amharic_parallel.epub"},
+        "gez": {"available": true, "books": 3, "notes": "Included in Meqabyan_Geez_Amharic_parallel.epub"}
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "English translation README notes it is AI-assisted from modern Amharic, single-witness, and not peer-reviewed."
+      ],
+      "recommended_role": "Primary CC0 1.0 English translation source for Ethiopian 1-3 Meqabyan (missing from all Western/LXX Bible APIs)"
+    },
+    {
+      "id": "wikisource-pseudepigrapha-enoch-jubilees",
+      "name": "Public Domain English Pseudepigrapha & Early Church (Wikisource 1 Enoch, Pseudepigrapha.com Jubilees, EarlyChristianWritings/NewAdvent 1 Clement & Didascalia)",
+      "category": "deuterocanon_english",
+      "url": "https://en.wikisource.org/wiki/The_Book_of_Enoch_(Charles)",
+      "tested_urls": [
+        {
+          "url": "https://en.wikisource.org/wiki/The_Book_of_Enoch_(Charles)",
+          "http_status": 200,
+          "bytes": 94854
+        },
+        {
+          "url": "https://www.pseudepigrapha.com/jubilees/index.htm",
+          "http_status": 200,
+          "bytes": 1625
+        },
+        {
+          "url": "https://www.newadvent.org/fathers/1010.htm",
+          "http_status": 200,
+          "bytes": 119323
+        },
+        {
+          "url": "https://www.earlychristianwritings.com/1clement.html",
+          "http_status": 200,
+          "bytes": 39762
+        },
+        {
+          "url": "https://www.earlychristianwritings.com/didascalia.html",
+          "http_status": 200,
+          "bytes": 33483
+        }
+      ],
+      "format": "HTML (scrapeable into chapter/verse JSON)",
+      "license": "Public Domain translations (R.H. Charles 1912/1917; Lightfoot / Roberts-Donaldson)",
+      "commercial_ok": true,
+      "book_count": 4,
+      "languages": {
+        "en": {"available": true, "books": 4, "notes": "1 Enoch (108 ch), Jubilees (50 ch), 1 Clement, Didascalia. Note: 4 Baruch English returned 404 on wikisource/earlychristianwritings/pseudepigrapha and 503 on Archive.org restofwordsbaruc00harr."},
+        "am": {"available": false},
+        "gez": {"available": false}
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "Requires HTML parsing to align chapters/verses (e.g. R.H. Charles 108 ch Enoch vs EOTC Amharic 42 ch Enoch, and 50 ch Jubilees vs EOTC Amharic 34 ch Kufale).",
+        "4 Baruch English is only reliably verified inside cpradmin/ethiopian-bible (CC BY-NC-SA 4.0)."
+      ],
+      "recommended_role": "Public Domain English texts for 1 Enoch, Jubilees, 1 Clement, and Didascalia"
+    },
+    {
+      "id": "tau-hacohen-biblia-aethiopica",
+      "name": "Biblia Aethiopica (Ran HaCohen, Tel Aviv University)",
+      "category": "bible_geez_academic",
+      "url": "https://www.tau.ac.il/~hacohen/Biblia.html",
+      "tested_urls": [
+        {
+          "url": "https://www.tau.ac.il/~hacohen/Biblia.html",
+          "http_status": 200,
+          "bytes": 111977
+        },
+        {
+          "url": "https://www.tau.ac.il/~hacohen/NTBiblia.html",
+          "http_status": 200,
+          "bytes": 55835
+        },
+        {
+          "url": "https://www.tau.ac.il/~hacohen/Information.html",
+          "http_status": 200,
+          "bytes": 8868
+        },
+        {
+          "url": "https://www.tau.ac.il/~hacohen/NT/EpIohII.html",
+          "http_status": 200,
+          "bytes": 11493
+        }
+      ],
+      "format": "HTML (digitized UTF-8 Ethiopic HTML + scanned PDFs for certain OT editions)",
+      "license": "Non-Commercial free use with attribution (Information.html)",
+      "commercial_ok": false,
+      "book_count": 50,
+      "languages": {
+        "en": {"available": false},
+        "am": {"available": false},
+        "gez": {"available": true, "notes": "Digitized HTML for Octateuch (Gen-Ruth), Psalms (Ludolf), entire New Testament (Platt 27 books), Didascalia, Tezaz, Kebra Nagast, Fetha Negest; scanned PDFs for Kings, Chronicles, Prophets, Sirach, Wisdom, Baruch, Jubilees, 1 Enoch, Ascension of Isaiah."}
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "Non-commercial license restriction.",
+        "Mixed format: legacy HTML tables/JS frames for digitized books and scanned PDF images for Jeremiah/Ezekiel/Prophets."
+      ],
+      "recommended_role": "Authoritative academic cross-verification source for Ge'ez Octateuch, Psalms, and NT critical editions"
+    },
+    {
+      "id": "keflemariam-mezmure-dawit",
+      "name": "Keflemariam/mezmure-dawit",
+      "category": "mezmure_dawit",
+      "url": "https://github.com/Keflemariam/mezmure-dawit",
+      "tested_urls": [
+        {
+          "url": "https://raw.githubusercontent.com/Keflemariam/mezmure-dawit/main/data/psalm_verse_crosswalk.json",
+          "http_status": 200
+        },
+        {
+          "url": "https://github.com/Keflemariam/mezmure-dawit.git",
+          "git_clone_status": "success"
+        }
+      ],
+      "format": "JSON (psalms-am.json, psalms-en.json, psalms-ge.json, psalm_verse_crosswalk.json, chapterMapping.json, misbak_daily_canonical.json)",
+      "license": "Unspecified (no LICENSE file in repo)",
+      "commercial_ok": "unclear_no_license",
+      "book_count": 1,
+      "chapter_count": 150,
+      "languages": {
+        "en": {"available": true, "chapters": 150, "verses": 2461, "notes": "KJV Psalms 1-150"},
+        "am": {"available": true, "chapters": 150, "verses": 2468, "notes": "Ethiopic/Amharic Psalms aligned via chapterMapping (merges canonical 9-10)"},
+        "gez": {"available": true, "chapters": 150, "verses": 2585, "notes": "Full Ge'ez Psalms (canonical 1-150 reconciled across Ge'ez merges 9-10, 23-24, 114-115, 126-127) + 366 daily Ge'ez Misbak entries. Zero UTF-8 replacement chars."}
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "No LICENSE file present in repository.",
+        "Covers Psalms 1-150 only; omits Psalm 151."
+      ],
+      "recommended_role": "Gold-standard trilingual Mezmure Dawit schema + verse crosswalk + Psalm chapter reconciliation table + 366-day Ge'ez Misbak"
+    },
+    {
+      "id": "yonatannnn-psalms-r2-audio",
+      "name": "yonatannnn/psalms (Cloudflare R2 Mezmure Dawit M4A + Timestamps)",
+      "category": "mezmure_dawit_audio",
+      "url": "https://github.com/yonatannnn/psalms",
+      "tested_urls": [
+        {
+          "url": "https://pub-d3ef3793c5754c1bb80b42ca8b9f795e.r2.dev/mezmure-dawit-1-30_0Y7uayhV_compressed.m4a",
+          "http_status": 200,
+          "content_type": "audio/x-m4a",
+          "content_length_bytes": 141563969,
+          "accept_ranges": "bytes"
+        }
+      ],
+      "format": "Single continuous M4A (141.5 MB) with HTTP byte-range support + Dart timestamp map (1..150)",
+      "license": "Unspecified (no LICENSE file in repo)",
+      "commercial_ok": "unclear_no_license",
+      "book_count": 1,
+      "chapter_count": 150,
+      "languages": {"en": {"available": false}, "am": {"available": true, "chapters": 150}, "gez": {"available": false}},
+      "audio": {
+        "available": true,
+        "language": "am",
+        "chapters": 150,
+        "notes": "Complete Amharic Mezmure Dawit 1-150 timestamps (missing=[]) inside a single 141.5 MB M4A file."
+      },
+      "verified_caveats": [
+        "Single 141.5 MB M4A requires HTTP byte-range seeking or full download; per-chapter MP3s from Wordproject (audio/17/19/{1..150}.mp3) are much lighter (~240 KB - 6 MB) for instant mobile web streaming.",
+        "No explicit open-source license file in repo."
+      ],
+      "recommended_role": "Verified full 150-Psalm Amharic continuous M4A recording (ideal for offline Dawit bundle or fallback to Wordproject per-chapter MP3s)"
+    },
+    {
+      "id": "wordproject-amharic-english",
+      "name": "Wordproject Amharic & English Bible (Text + 1,189 MP3s/language)",
+      "category": "bible_audio_and_text",
+      "url": "https://www.wordproject.org/bibles/am/index.htm",
+      "tested_urls": [
+        {
+          "url": "https://www.wordproject.org/bibles/audio/17_amharic/index.htm",
+          "http_status": 200,
+          "bytes": 12584
+        },
+        {
+          "url": "https://www.wordproaudio.net/bibles/app/audio/17/1/1.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 610328
+        },
+        {
+          "url": "https://www.wordproaudio.net/bibles/app/audio/17/19/1.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 320786
+        },
+        {
+          "url": "https://www.wordproaudio.net/bibles/app/audio/17/19/150.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 241609
+        },
+        {
+          "url": "https://www.wordproaudio.net/bibles/app/audio/17/66/22.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 1459438
+        },
+        {
+          "url": "https://www.wordproaudio.net/bibles/app/audio/1/19/1.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 342181
+        }
+      ],
+      "format": "HTML text + chapter MP3 streams (audio/17/{book}/{ch}.mp3 for Amharic; audio/1/{book}/{ch}.mp3 for English — unpadded book IDs 1..66)",
+      "license": "Wordproject free streaming/personal distribution (underlying Amharic 1962 text is UBS copyright; verify redistribution before mirroring MP3s)",
+      "commercial_ok": false,
+      "book_count": 66,
+      "chapter_count": 1189,
+      "languages": {
+        "en": {"available": true, "books": 66, "chapters": 1189},
+        "am": {"available": true, "books": 66, "chapters": 1189},
+        "gez": {"available": false}
+      },
+      "audio": {
+        "available": true,
+        "amharic_chapters": 1189,
+        "english_chapters": 1189,
+        "missing_books": 0,
+        "notes": "Verified all 66/66 books (1,189 MP3 links) on both Amharic and English indexes. Books 1-9 use unpadded IDs (/17/1/1.mp3, NOT /17/01/1.mp3)."
+      },
+      "verified_caveats": [
+        "66 protocanonical books only (no Deuterocanonical/Ethiopic books).",
+        "URLs use unpadded book numbers (1..9), not 01..09.",
+        "Requires checking Wordproject terms before re-hosting MP3s on own CDN vs streaming/linking."
+      ],
+      "recommended_role": "Complete 66-book Amharic human audio coverage (1,189 chapters including all 150 Psalms)"
+    },
+    {
+      "id": "kalelbethel-bible-app-assets",
+      "name": "kalelbethel-kalkord/bible-app-assets (referenced by kilikpola/birhan)",
+      "category": "bible_audio",
+      "url": "https://github.com/kalelbethel-kalkord/bible-app-assets",
+      "tested_urls": [
+        {
+          "url": "https://github.com/kalelbethel-kalkord/bible-app-assets/releases/tag/audio-v1",
+          "http_status": 200
+        },
+        {
+          "url": "https://github.com/kalelbethel-kalkord/bible-app-assets/releases/download/audio-v1/GEN_001.mp3",
+          "http_status": 200,
+          "content_length_bytes": 1279629
+        },
+        {
+          "url": "https://github.com/kalelbethel-kalkord/bible-app-assets/releases/download/audio-v1/PSA_001.mp3",
+          "http_status": 200,
+          "content_length_bytes": 220365
+        },
+        {
+          "url": "https://github.com/kalelbethel-kalkord/bible-app-assets/releases/download/audio-v1-patch/REV_022.mp3",
+          "http_status": 200,
+          "content_length_bytes": 970989
+        }
+      ],
+      "format": "GitHub Releases MP3 assets (BOOK_NNN.mp3 across audio-v1 [1,000 files] + audio-v1-patch [189 files])",
+      "license": "Unspecified (LICENSE returns 404; kilikpola/birhan cites Amharic NASV Audio Bible)",
+      "commercial_ok": "unclear_no_license",
+      "book_count": 66,
+      "chapter_count": 1189,
+      "languages": {"en": {"available": false}, "am": {"available": true, "books": 66, "chapters": 1189}, "gez": {"available": false}},
+      "audio": {
+        "available": true,
+        "amharic_chapters": 1189,
+        "notes": "1,000 files in audio-v1 + 189 files in audio-v1-patch = complete 1,189 Amharic chapters across 66 books."
+      },
+      "verified_caveats": [
+        "No LICENSE file (404) in asset repo; served with application/octet-stream content-type via GitHub Releases redirect.",
+        "Split across two release tags (audio-v1 and audio-v1-patch)."
+      ],
+      "recommended_role": "Secondary Amharic 66-book MP3 mirror (check license before production use)"
+    },
+    {
+      "id": "archive-org-audio-collections",
+      "name": "Internet Archive Audio Collections (amharicAudioBible, amh_audio_bible, book_jubilees_2108_librivox, bookofenoch_201912)",
+      "category": "bible_audio",
+      "url": "https://archive.org/details/amharicAudioBible",
+      "tested_urls": [
+        {
+          "url": "https://archive.org/download/amharicAudioBible/amharic/matthew/001.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 1757944
+        },
+        {
+          "url": "https://archive.org/download/amh_audio_bible/40mat01amh.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 1321198
+        },
+        {
+          "url": "https://archive.org/download/book_jubilees_2108_librivox/bookjubilees_01_anonymous_64kb.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 4023508
+        },
+        {
+          "url": "https://archive.org/download/bookofenoch_201912/001.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 811685
+        }
+      ],
+      "format": "MP3",
+      "license": "Mixed: amh_audio_bible & book_jubilees_2108_librivox are Public Domain Mark 1.0; amharicAudioBible & bookofenoch_201912 have license=None",
+      "commercial_ok": "partial_public_domain",
+      "book_count": 29,
+      "languages": {
+        "en": {"available": false},
+        "am": {"available": false},
+        "gez": {"available": false}
+      },
+      "audio": {
+        "available": true,
+        "details": [
+          "amharicAudioBible: 260 MP3s covering full 27 Amharic NT books",
+          "amh_audio_bible: 89 MP3s covering 4 Amharic Gospels (Public Domain Mark 1.0)",
+          "book_jubilees_2108_librivox: 50 chapter MP3s (English Jubilees, Public Domain Mark 1.0)",
+          "bookofenoch_201912: 24 MP3 tracks 000..021 (English Book of Enoch)"
+        ]
+      },
+      "verified_caveats": [
+        "Archive.org endpoints occasionally return transient 503/timeouts under heavy concurrency; production apps should cache/mirror Public Domain MP3s to Firebase Storage/CDN."
+      ],
+      "recommended_role": "Public Domain English Jubilees (50 ch) + Enoch audio + Public Domain Amharic Gospels backup"
+    },
+    {
+      "id": "natinael96-sinq",
+      "name": "natinael96/sinq (Sinq EOTC Book of Hours, Senkessar, Gitsawe, Melka'a, Bible)",
+      "category": "liturgical_and_bible",
+      "url": "https://github.com/natinael96/sinq",
+      "tested_urls": [
+        {
+          "url": "https://raw.githubusercontent.com/natinael96/sinq/master/sources/sinksar/%E1%88%98%E1%88%B5%E1%8A%A8%E1%88%A8%E1%88%9D_neat.json",
+          "http_status": 200
+        },
+        {
+          "url": "https://github.com/natinael96/sinq.git",
+          "git_clone_status": "success"
+        }
+      ],
+      "format": "Structured UTF-8 JSON (sources/sinksar, sources/gitsawe, sources/books, sources/wudase, app/src/main/assets/content)",
+      "license": "Apache-2.0",
+      "commercial_ok": true,
+      "book_count": 115,
+      "languages": {
+        "en": {"available": "metadata_titles_only"},
+        "am": {
+          "available": true,
+          "notes": "am-1980 Bible (66 books + dual 1962 Psalms = 67 files), Senkessar (366 days, 13 months), Gitsawe (366 days, 13 months), Seatat (1.26 MB), 8 Canonical Hours, Wudase Maryam, Wudase Amlak, Tselote Nebiyat."
+        },
+        "gez": {
+          "available": true,
+          "notes": "Bilingual Ge'ez+Amharic Senkessar (366 days), 32 Melka'a books (Ge'ez), Tselote Nebiyat (Ge'ez), Zema ze-Negs (Ge'ez), Seatat sections."
+        }
+      },
+      "audio": {"available": false},
+      "verified_caveats": [
+        "canon.json defines 99 Bible book slots, but am-1980/books/ actually ships 67 JSON files (standard 66 + 19-psalms-1962); Deuterocanonical/Ethiopic Bible books are NOT populated in am-1980.",
+        "Liturgical texts lack English body translations (English titles/transliterations only)."
+      ],
+      "recommended_role": "Best Apache-2.0 structured dataset for Senkessar (366-day Ge'ez+Amharic), Gitsawe (366-day lectionary), Seatat, Canonical Hours, and 32 Melka'a"
+    },
+    {
+      "id": "tecleet-wudase-mariam",
+      "name": "tecleet/wudase-mariam & tecleet/wudasemariam",
+      "category": "liturgical_prayers",
+      "url": "https://github.com/tecleet/wudase-mariam",
+      "tested_urls": [
+        {
+          "url": "https://raw.githubusercontent.com/tecleet/wudase-mariam/main/prayers.json",
+          "http_status": 200
+        },
+        {
+          "url": "https://raw.githubusercontent.com/tecleet/wudase-mariam/main/begena.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 1182164
+        },
+        {
+          "url": "https://raw.githubusercontent.com/tecleet/wudasemariam/main/mezmur/Wudase%20mariyam%20(3).mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 1940210
+        }
+      ],
+      "format": "JSON (prayers.json 217 KB) + MP3 + PDF/TXT",
+      "license": "Unspecified (owned by project author tecleet)",
+      "commercial_ok": "user_owned_repo",
+      "book_count": 13,
+      "languages": {
+        "en": {
+          "available": "partial",
+          "notes": "Full English for Mon-Sun Weddase Maryam (7 days); daily prayer, Anqetse Berhan, Yiwedsewa Melaekt, Melka Maryam, Melka Eyesus have short 12-17 char English placeholders only."
+        },
+        "am": {
+          "available": true,
+          "notes": "Full Amharic for Daily Prayer, Mon-Sun Weddase Maryam, Anqetse Berhan, Yiwedsewa Melaekt (10 sections)."
+        },
+        "gez": {
+          "available": true,
+          "notes": "Full Ge'ez for Daily Prayer, Mon-Sun Weddase Maryam, Anqetse Berhan, Yiwedsewa Melaekt, Melka Maryam, Melka Eyesus (12 sections)."
+        }
+      },
+      "audio": {
+        "available": true,
+        "notes": "begena.mp3 (1.18 MB) + 4 mezmur/*.mp3 files in tecleet/wudasemariam."
+      },
+      "verified_caveats": [
+        "Fill/source English translations for Daily Prayer, Anqetse Berhan, and Yiwedsewa Melaekt before shipping trilingual mode on those tabs.",
+        "melka_edom is a stub entry (67-103 bytes)."
+      ],
+      "recommended_role": "Core first-party trilingual Weddase Maryam (Mon-Sun Ge'ez/Amharic/English) + Ge'ez/Amharic Anqetse Berhan & Daily Prayer"
+    },
+    {
+      "id": "ethiopianorthodox-org-portal",
+      "name": "Ethiopian Orthodox Tewahedo Church Official Portal (ethiopianorthodox.org)",
+      "category": "liturgical_texts_and_audio",
+      "url": "https://www.ethiopianorthodox.org/",
+      "tested_urls": [
+        {
+          "url": "https://www.ethiopianorthodox.org/amharic/yezemametsheft/14%20kidasewoch/01%20sereat%20kidasse.pdf",
+          "http_status": 200,
+          "content_type": "application/pdf",
+          "content_length_bytes": 75273588
+        },
+        {
+          "url": "https://www.ethiopianorthodox.org/amharic/holybooks/metsehafearganon.pdf",
+          "http_status": 200,
+          "content_type": "application/pdf",
+          "content_length_bytes": 1342012
+        },
+        {
+          "url": "https://www.ethiopianorthodox.org/amharic/holybooks/Metsehafeseatat.pdf",
+          "http_status": 200,
+          "content_type": "application/pdf",
+          "content_length_bytes": 5556926
+        },
+        {
+          "url": "https://www.ethiopianorthodox.org/amharic/holybooks/Metshafe%20gitsawe.pdf",
+          "http_status": 200,
+          "content_type": "application/pdf",
+          "content_length_bytes": 15110569
+        },
+        {
+          "url": "https://www.ethiopianorthodox.org/amharic/holybooks/metsehafe%20senkesar/geeze-amharic/zewerha%20tikemet.pdf",
+          "http_status": 200,
+          "content_type": "application/pdf",
+          "content_length_bytes": 45975379
+        },
+        {
+          "url": "https://www.ethiopianorthodox.org/churchmusic/1990sliturgy/dcgabriel/01theanaphoraoftheapostles.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 49876704
+        },
+        {
+          "url": "https://www.ethiopianorthodox.org/amharic/yeqolotbet/wudasemariamzema/zesenuy/fekede.wma",
+          "http_status": 200,
+          "content_type": "audio/x-ms-wma",
+          "content_length_bytes": 100390
+        },
+        {
+          "url": "https://www.ethiopianorthodox.org/churchmusic/zema%20timehert%20bet/Misbak/keamet%20eske%20amet/01%20-%20zemeskerem/1%20-%20mesk%201%20zenegeh.mp3",
+          "http_status": 200,
+          "content_type": "audio/mpeg",
+          "content_length_bytes": 865855
+        }
+      ],
+      "format": "PDF (texts) + MP3 & WMA (audio chants)",
+      "license": "Official EOTC website resources (no explicit open-data license; respect copyright / link or request permission)",
+      "commercial_ok": false,
+      "book_count": 200,
+      "languages": {
+        "en": {"available": "minimal", "notes": "Limited English liturgy/articles (mostly Ge'ez/Amharic PDFs + French Kidase PDFs)."},
+        "am": {"available": true, "notes": "PDFs for 14 Kidasewoch, Arganon, Haymanote Abew, Seatat, Gitsawe, Senkessar (13 months), Weddase Maryam, Ziq, Mezmur."},
+        "gez": {"available": true, "notes": "Bilingual Ge'ez-Amharic PDFs for Qiddase (with Meliket notation), Senkessar, Seatat."}
+      },
+      "audio": {
+        "available": true,
+        "notes": "Real Ge'ez liturgical chant audio: Liturgy/Qiddase (44 links = 43 MP3 + 1 PDF), Annual Misbak (917 links = 771 MP3 + 122 WMA + 24 PDF = 893 audio files), Mahlete Yared (367 links, MP3s), Passion Friday / Gebre Hemamat (27 links = 19 MP3 + 2 WMA + 6 PDF), Seatat (16 audio links MP3+WMA), Weddase Maryam Zema (77 links, predominantly .wma)."
+      },
+      "verified_caveats": [
+        "Liturgical texts (Qiddase, Arganon, Haymanote Abew) are PDFs (many scanned), NOT structured JSON.",
+        "122 of 893 Misbak audio tracks, Weddase Maryam Zema, Evening Prayer, and portions of Seatat/Good Friday (2 of 21) are legacy .wma files — NOT playable natively in modern web browsers or iOS without ffmpeg transcoding to MP3/AAC."
+      ],
+      "recommended_role": "Authoritative EOTC chant audio reference (MP3s + ffmpeg-transcoded WMAs if cleared) and PDF fallback for Arganon / Haymanote Abew / 14 Qiddasewoch"
+    },
+    {
+      "id": "magna25-amharic-bible-json",
+      "name": "magna25/amharic-bible-json",
+      "category": "bible_66_json",
+      "url": "https://github.com/magna25/amharic-bible-json",
+      "tested_urls": [
+        {"url": "https://github.com/magna25/amharic-bible-json.git", "git_clone_status": "success"}
+      ],
+      "format": "JSON (amharic_bible.json + 66 individual_books/*.json)",
+      "license": "MIT (repo code/data; derived from Wordproject & GeezExperience)",
+      "commercial_ok": "unclear_ubs_upstream",
+      "book_count": 66,
+      "languages": {"en": {"available": false}, "am": {"available": true, "books": 66}, "gez": {"available": false}},
+      "audio": {"available": false},
+      "verified_caveats": [
+        "66 books only; preserves combined 'start-end' verse ranges (e.g. Gen 7:2-3)."
+      ],
+      "recommended_role": "Reference schema for Amharic merged-verse mapping"
+    },
+    {
+      "id": "beldados-ethiopic-bible-api",
+      "name": "beldados/EthiopicBibleAPI",
+      "category": "bible_66_api",
+      "url": "https://github.com/beldados/EthiopicBibleAPI",
+      "tested_urls": [
+        {"url": "https://github.com/beldados/EthiopicBibleAPI.git", "git_clone_status": "success"}
+      ],
+      "format": "Python FastAPI + 66 JSON files (Books/*.json)",
+      "license": "MIT",
+      "commercial_ok": "unclear_upstream",
+      "book_count": 66,
+      "languages": {"en": {"available": false}, "am": {"available": true, "books": 66}, "gez": {"available": false}},
+      "audio": {"available": false},
+      "verified_caveats": [
+        "66 Amharic books only; no Ge'ez or English."
+      ],
+      "recommended_role": "Reference only (superseded by static chunked JSON + HelloAO/henaorth16)"
+    },
+    {
+      "id": "yareddejene-kidase-presentation",
+      "name": "YaredDejene/kidase-presentation",
+      "category": "liturgical_software",
+      "url": "https://github.com/YaredDejene/kidase-presentation",
+      "tested_urls": [
+        {"url": "https://github.com/YaredDejene/kidase-presentation.git", "git_clone_status": "success"}
+      ],
+      "format": "TypeScript monorepo (SQLite/Mongo schema + Kidase importer)",
+      "license": "Unspecified",
+      "commercial_ok": "unclear_no_license",
+      "book_count": 0,
+      "languages": {"en": {"available": false}, "am": {"available": false}, "gez": {"available": false}},
+      "audio": {"available": false},
+      "verified_caveats": [
+        "Provides data model and importer for 5-language Qiddase slides and Gitsawe, NOT a pre-populated Qiddase text corpus."
+      ],
+      "recommended_role": "Schema reference for multi-language Qiddase slide/Gitsawe data modeling"
+    },
+    {
+      "id": "microsoft-edge-neural-tts",
+      "name": "Microsoft Edge Neural TTS Catalog (am-ET & en-US)",
+      "category": "audio_tts_fallback",
+      "url": "https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list?trustedclienttoken=6A5AA1D4EAFF4E9FB37E23D68491D6F4",
+      "tested_urls": [
+        {
+          "url": "https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/voices/list?trustedclienttoken=6A5AA1D4EAFF4E9FB37E23D68491D6F4",
+          "http_status": 200,
+          "total_voices": 318
+        }
+      ],
+      "format": "Cloud Neural TTS voices (pre-synthesizable to static MP3 during build or via Azure/Google Cloud TTS API)",
+      "license": "Cloud TTS service terms (paid Azure Speech / Google Cloud TTS recommended for commercial production over unofficial Edge endpoint)",
+      "commercial_ok": "via_official_cloud_api",
+      "book_count": 0,
+      "languages": {
+        "en": {"available": true, "notes": "Multiple en-US / en-GB neural voices"},
+        "am": {"available": true, "voices": ["am-ET-AmehaNeural (Male)", "am-ET-MekdesNeural (Female)"], "notes": "Confirmed live in Microsoft neural voice catalog; also supported by Azure AI Speech & Google Cloud TTS."},
+        "gez": {"available": false, "notes": "ZERO Ge'ez voices exist in Edge TTS, macOS `say`, iOS AVSpeech, or Android TTS."}
+      },
+      "audio": {"available": "tts_synthesis_only"},
+      "verified_caveats": [
+        "No Ge'ez neural or OS TTS voice exists anywhere; do not mislabel Amharic TTS as authentic Ge'ez.",
+        "Local macOS `say -v ?` verified 0 Amharic/Ge'ez voices installed."
+      ],
+      "recommended_role": "Tier-2 fallback to pre-generate MP3s (badged 'AI Read-Aloud') for the 15-17 Amharic Deuterocanonical books and 1-3 Meqabyan / 4 Baruch English gaps"
+    }
+  ],
+  "liturgical_books_matrix": [
+    {
+      "book": "Mezmure Dawit (Psalms 1-150 + Ps 151)",
+      "en_text": "Keflemariam (150 KJV) + HelloAO BSB (150 PD) + eBible eng-webbe (150 + PS2 PD)",
+      "am_text": "Keflemariam (150) + henaorth16 (150) + dawitbaslyos (151) + sinq (1962 & 1980)",
+      "gez_text": "Keflemariam (150) + cpradmin (151, CC BY-NC-SA 4.0) + biniama (150, partial) + Tau Ludolf (150, NC)",
+      "real_audio": "Amharic: 150 ch (yonatannnn R2 M4A + Wordproject 17/19/*.mp3); English: 150 ch + Psalm 151 (eBible eng-webbe PD, incl. eng-webbe_056_Psalm151.mp3) & Wordproject 150 ch; Ge'ez: 893 annual Misbak audio chants (771 MP3 + 122 WMA, ethiopianorthodox.org)"
+    },
+    {
+      "book": "Weddase Maryam (Praises of Mary, Mon-Sun)",
+      "en_text": "tecleet/wudase-mariam prayers.json (Mon-Sun complete)",
+      "am_text": "tecleet/wudase-mariam + natinael96/sinq (Apache-2.0) + dawitbaslyos",
+      "gez_text": "tecleet/wudase-mariam + dawitbaslyos + EOTC wedasie mariam.pdf",
+      "real_audio": "ethiopianorthodox.org/amharic/yeqolotbet/wudasemarzema.html (.wma Zema chants — transcode needed) + tecleet/wudase-mariam/begena.mp3 + tecleet/wudasemariam/mezmur/*.mp3"
+    },
+    {
+      "book": "Anqetse Berhan & Yiwedsewa Melaekt",
+      "en_text": "Missing structured open text (only 14-17 char placeholders in tecleet)",
+      "am_text": "tecleet/wudase-mariam + natinael96/sinq (wudase/base.json) + dawitbaslyos",
+      "gez_text": "tecleet/wudase-mariam + dawitbaslyos",
+      "real_audio": "Partial WMA Zema on ethiopianorthodox.org/amharic/yeqolotbet/wudasemarzema.html"
+    },
+    {
+      "book": "Senkessar (Synaxarium, 366 days)",
+      "en_text": "Archive.org the-ethiopian-synaxarium (Budge EPUB/PDF/txt)",
+      "am_text": "natinael96/sinq sources/sinksar/*_neat.json (366 days across 13 months, Apache-2.0)",
+      "gez_text": "natinael96/sinq sources/sinksar/*_neat.json (bilingual Ge'ez+Amharic, 366 days) + EOTC 13 monthly PDFs",
+      "real_audio": "None found (use Amharic/English TTS fallback)"
+    },
+    {
+      "book": "Gitsawe (Lectionary, 366 days) & Seatat (Book of Hours)",
+      "en_text": "Missing (headers/metadata only in sinq)",
+      "am_text": "natinael96/sinq (sources/gitsawe/months 366 days, sources/books/መጽሐፈ ሰዓታት.json, 8 Canonical Hours, Apache-2.0)",
+      "gez_text": "natinael96/sinq (Seatat & Gitsawe Ge'ez references) + EOTC Metshafe gitsawe.pdf & Metsehafeseatat.pdf",
+      "real_audio": "Seatat: 16 MP3/WMA links on ethiopianorthodox.org/churchmusic/horologium.html"
+    },
+    {
+      "book": "Qiddase (Divine Liturgy / 14 Anaphoras)",
+      "en_text": "Missing structured open JSON (French PDFs + limited docs on EOTC; YaredDejene has empty schema)",
+      "am_text": "EOTC 14 kidasewoch/*.pdf (22 PDFs, unstructured)",
+      "gez_text": "EOTC Metshafe Kidasse Be Geez ena Be Amarigna Kenemilikitu.pdf (unstructured PDF)",
+      "real_audio": "43 MP3s (+ 1 PDF = 44 links) on ethiopianorthodox.org/churchmusic/liturgy.html (Anaphoras of Apostles, St. Mary, Our Lord, Easter, Christmas)"
+    },
+    {
+      "book": "Gebre Hemamat (Passion Week)",
+      "en_text": "Missing structured open text",
+      "am_text": "Missing structured open text",
+      "gez_text": "Missing structured open text",
+      "real_audio": "21 audio files (19 MP3 + 2 WMA, plus 6 PDFs = 27 links) on ethiopianorthodox.org/churchmusic/passionfriday.html"
+    },
+    {
+      "book": "Arganon (Harp of Praise)",
+      "en_text": "Missing structured open text",
+      "am_text": "EOTC metsehafearganon.pdf (1.34 MB PDF only)",
+      "gez_text": "Included/linked in metsehafearganon.pdf only (no open JSON)",
+      "real_audio": "None found"
+    },
+    {
+      "book": "Haymanote Abew (Faith of the Fathers)",
+      "en_text": "Missing structured open text",
+      "am_text": "EOTC haimanote/*.pdf (7 PDFs) & kidaneweldehaimanoteabewu/*.pdf (3 PDFs)",
+      "gez_text": "Included in EOTC bilingual PDFs only (no open JSON)",
+      "real_audio": "None found"
+    },
+    {
+      "book": "Melka'a Prayers (32 Saints' Melka'a)",
+      "en_text": "Titles only (sinq); stubs in tecleet",
+      "am_text": "Partial/metadata in sinq",
+      "gez_text": "natinael96/sinq sources/books/መልክአ *.json (32 structured JSONs, Apache-2.0) + tecleet (Melka Maryam & Melka Eyesus)",
+      "real_audio": "None found"
+    }
+  ],
+  "recommended_data_strategy": {
+    "licensing_decision_gate": {
+      "issue": "Ge'ez 81-book corpora (cpradmin CC BY-NC-SA 4.0 and Tau NonCommercial) and UBS 1962 Amharic text (used in HelloAO/Wordproject/eBible) carry Non-Commercial clauses, while henaorth16 and Keflemariam lack explicit LICENSE files.",
+      "recommendation": "Use a modular build pipeline with clean license separation: (1) English uses 100% Public Domain / CC0 sources (HelloAO BSB + eBible eng-webbe + Archive CC0 Meqabyan + Wikisource Charles Enoch + Pseudepigrapha Jubilees + ECW 1 Clement/Didascalia); (2) Liturgy & Senkessar/Gitsawe/Seatat use Apache-2.0 natinael96/sinq + user-owned tecleet/wudase-mariam; (3) For Amharic & Ge'ez Bible texts, either ship non-commercial/free-educational app with attribution (compatible with CC BY-NC-SA 4.0 cpradmin + Tau + UBS) OR obtain Bible Society of Ethiopia permission for commercial release."
+    },
+    "ingestion_architecture": {
+      "step_1_canonical_registry": "Define canonical book IDs (e.g., GEN..REV + JUB, 1EN, EZS, EZK, TOB, JDT, ESG, 1MEQ, 2MEQ, 3MEQ, TEG, WIS, SIR, BAR, LJE, 4BAR, DAG, MAN, PS2, SIN, 1CLM, DID, KID1, KID2) with explicit book-order mappings for Protestant-66, EOTC Narrow-81, and Broad-81.",
+      "step_2_english_ingestion": "Ingest HelloAO BSB (66 books, PD) + eBible eng-webbe (16 Deuterocanonical books + PS2, PD) + Archive.org CC0 Meqabyan (1-3Meq) + Wikisource 1 Enoch + Pseudepigrapha Jubilees + ECW 1 Clement & Didascalia.",
+      "step_3_amharic_ingestion": "Ingest henaorth16/80-weahadu (83 books) for complete EOTC Amharic coverage, fixing the 24-26 Maccabees -> 1-3 Meqabyan English title bug, and merging Psalm 151 from dawitbaslyos/bible-content.json; cross-validate standard 66 books against HelloAO amh_amh & sinq am-1980.",
+      "step_4_geez_ingestion": "Ingest Keflemariam/mezmure-dawit psalms-ge.json (150 Psalms) + cpradmin/ethiopian-bible (84 books Ge'ez + transliteration, incl. 1En, Jub, 1-3Meq, 4Bar, Ps 151, Sinod, Clem, TestLd) with Tau Biblia Aethiopica as scholarly check; never rely on biniama alone (missing Gen 1 & 7 and 0/27 NT Ge'ez).",
+      "step_5_liturgy_ingestion": "Ingest tecleet/wudase-mariam/prayers.json (trilingual Weddase Maryam Mon-Sun) + natinael96/sinq (Apache-2.0: 366-day Senkessar Ge'ez+Amharic, 366-day Gitsawe, Seatat, 8 Canonical Hours, 32 Melka'a) + Keflemariam 366-day Ge'ez Misbak."
+    },
+    "alignment_rules": {
+      "psalms_reconciliation": "Adopt Protestant/Amharic 1-150 canonical IDs (+ Psalm 151) as the primary UI key. Apply Keflemariam CHAPTER_RECONCILIATION_TABLE & psalm_verse_crosswalk.json when aligning Ge'ez LXX numbering (merging Ps 9+10, 114+115, splitting 116 and 147, and mapping traditional Ge'ez Dawit merges at 23-24 & 126-127).",
+      "merged_verses": "Support verse range tokens (e.g. '2-3' in Amharic Gen 7:2-3) via an explicit verse_spans / merged_with array on normalized verse records so parallel 3-column view displays aligned rows without shifting subsequent verses.",
+      "deuterocanon_chapter_divergences": "Enoch (Amharic 42 ch vs Ge'ez/Charles 108 ch) and Jubilees (Amharic 34 ch vs Ge'ez/Charles 50 ch) have incompatible chapter divisions across traditions: align at book level with an explicit chapter-mapping table or section-level anchors rather than naive 1:1 chapter numbers."
+    },
+    "audio_strategy": {
+      "tier_1_human_recordings": [
+        "Amharic 66 protocanonical books (1,189 ch): Wordproject audio/17/{book}/{ch}.mp3 (or kalelbethel mirror if licensed).",
+        "Amharic Mezmure Dawit (150 ch): Wordproject per-chapter MP3s for instant chapter streaming + optional yonatannnn R2 M4A (141.5 MB) for single-file offline download.",
+        "English 81 books (1,402 ch incl. 15 Deuterocanon + Psalm 151): eBible eng-webbe/mp3/ (100% Public Domain) + LibriVox Jubilees (50 ch) + Archive 1 Enoch (24 tracks).",
+        "Liturgical Chants (Ge'ez): ethiopianorthodox.org MP3s (Qiddase 43 MP3s, Annual Misbak 771 MP3s + 122 WMAs, Passion Friday 19 MP3s + 2 WMAs, Seatat MP3/WMA) + tecleet begena.mp3 & mezmur/*.mp3; pre-transcode .wma files (122 Misbak, Weddase Maryam Zema, Evening Prayer, Seatat/Passion WMA tracks) to MP3/AAC via ffmpeg if hosted."
+      ],
+      "tier_2_tts_fallback": "Pre-synthesize static MP3s (using Azure/Google Cloud Neural TTS or Edge Neural voices am-ET-MekdesNeural / am-ET-AmehaNeural and en-US neural) at build time for missing Amharic Deuterocanonical books (15-17 books), Senkessar/Seatat Amharic, and English 1-3 Meqabyan / 4 Baruch. Label visibly as 'AI Read-Aloud'.",
+      "tier_3_geez_honesty": "No native Ge'ez TTS voice exists. Display real Ge'ez Zema chant where recorded (Misbak, Qiddase, Weddase), and for Bible chapters without Ge'ez audio show 'Ge'ez audio unavailable — play Amharic/English' rather than mispronouncing Ge'ez with an English voice."
+    }
+  }
+}

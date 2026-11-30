@@ -1,0 +1,40 @@
+name: Firebase Hosting & Firestore Live Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install, verify, and build
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          if [ -f "apps/web/public/data/v1/manifest.json" ]; then npm run verify:data; fi
+          npm run build
+
+      - name: Deploy Hosting and Firestore rules/indexes
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] || [ -z "$FIREBASE_PROJECT_ID" ]; then
+            echo "Skipping Firebase live deploy: FIREBASE_SERVICE_ACCOUNT or FIREBASE_PROJECT_ID secret not set."
+            exit 0
+          fi
+          echo "$FIREBASE_SERVICE_ACCOUNT" > /tmp/sa.json
+          GOOGLE_APPLICATION_CREDENTIALS=/tmp/sa.json npx -y firebase-tools@latest deploy --only hosting,firestore --project "$FIREBASE_PROJECT_ID"
+          rm -f /tmp/sa.json

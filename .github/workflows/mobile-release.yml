@@ -1,0 +1,80 @@
+name: Mobile Release Build (Android & iOS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build web bundle and sync Capacitor Android
+        run: |
+          npm ci
+          npm run cap:sync
+
+      - name: Build Android APK / AAB
+        if: hashFiles('apps/mobile/android/gradlew') != ''
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease
+
+      - name: Upload Android artifacts
+        if: hashFiles('apps/mobile/android/app/build/outputs/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: biblevdawit-android
+          path: |
+            apps/mobile/android/app/build/outputs/apk/release/*.apk
+            apps/mobile/android/app/build/outputs/bundle/release/*.aab
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build web bundle and sync Capacitor iOS (SPM)
+        run: |
+          npm ci
+          npm run cap:sync
+
+      - name: Build unsigned iOS archive via Swift Package Manager
+        if: hashFiles('apps/mobile/ios/App/App.xcodeproj/project.pbxproj') != ''
+        working-directory: apps/mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos -archivePath build/App.xcarchive archive CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload iOS archive
+        if: hashFiles('apps/mobile/ios/App/build/App.xcarchive/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: biblevdawit-ios-archive
+          path: apps/mobile/ios/App/build/App.xcarchive

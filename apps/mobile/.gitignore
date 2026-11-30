@@ -1,0 +1,14 @@
+web-bundle/
+dist/
+node_modules/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/.gradle/
+android/local.properties
+ios/App/App/public/
+ios/App/build/
+ios/App/.build/
+*.apk
+*.aab
+*.tsbuildinfo

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect width="128" height="128" rx="28" fill="#8C1D18"/>
+  <rect x="10" y="10" width="108" height="108" rx="22" stroke="#D4AF37" stroke-opacity="0.65" stroke-width="2.5"/>
+  <!-- Lalibela / EOTC stylized Meskel Cross -->
+  <path d="M64 22v84M22 64h84" stroke="#FAF6EE" stroke-width="9" stroke-linecap="round"/>
+  <path d="M52 24h24M52 104h24M24 52v24M104 52v24" stroke="#D4AF37" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="10" fill="#D4AF37"/>
+  <circle cx="64" cy="64" r="4.5" fill="#8C1D18"/>
+</svg>

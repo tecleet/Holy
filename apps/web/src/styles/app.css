@@ -1,0 +1,757 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   1. Self-Hosted Fonts (Offline & Capacitor safe, zero external CSS @import)
+   ========================================================================== */
+
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  src: url("/fonts/noto-sans-ethiopic-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Noto Sans Ethiopic";
+  src: url("/fonts/noto-sans-ethiopic-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/source-serif-4-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("/fonts/source-serif-4-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ==========================================================================
+   2. Color Tokens, Dark Mode & Respect OS Text Scale
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  --target-size: 24px;
+
+  /* Light (EOTC Vellum) tokens */
+  --bg-page-light: #faf6ee;
+  --bg-surface-light: #f2ead9;
+  --bg-card-light: #fffdf8;
+  --bg-elevated-light: #ebe0ca;
+  --text-primary-light: #1e1914;
+  --text-secondary-light: #574b3e;
+  --border-subtle-light: #d8cbb4;
+  --accent-crimson-light: #8c1d18;
+  --accent-crimson-text-light: #ffffff;
+  --accent-gold-light: #8f5d0a;
+  --rubric-red-light: #b91c1c;
+  --focus-ring-light: #8c1d18;
+  --scrollbar-track-light: #efe6d4;
+  --scrollbar-thumb-light: #766756;
+
+  /* Dark (Warm Obsidian Parchment) tokens */
+  --bg-page-dark: #12100e;
+  --bg-surface-dark: #1c1814;
+  --bg-card-dark: #221d18;
+  --bg-elevated-dark: #2c251e;
+  --text-primary-dark: #f4efe6;
+  --text-secondary-dark: #c5b8a7;
+  --border-subtle-dark: #41372d;
+  --accent-crimson-dark: #f28b82;
+  --accent-crimson-text-dark: #260907;
+  --accent-gold-dark: #f0b443;
+  --rubric-red-dark: #fca5a5;
+  --focus-ring-dark: #f0b443;
+  --scrollbar-track-dark: #1c1814;
+  --scrollbar-thumb-dark: #8e8070;
+
+  /* Fallback defaults (light) for browsers without light-dark() */
+  --bg-page: var(--bg-page-light);
+  --bg-surface: var(--bg-surface-light);
+  --bg-card: var(--bg-card-light);
+  --bg-elevated: var(--bg-elevated-light);
+  --text-primary: var(--text-primary-light);
+  --text-secondary: var(--text-secondary-light);
+  --border-subtle: var(--border-subtle-light);
+  --accent-crimson: var(--accent-crimson-light);
+  --accent-crimson-text: var(--accent-crimson-text-light);
+  --accent-gold: var(--accent-gold-light);
+  --rubric-red: var(--rubric-red-light);
+  --focus-ring: var(--focus-ring-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+
+  --font-ui: "Inter", "Noto Sans Ethiopic", system-ui, -apple-system, sans-serif;
+  --font-serif: "Source Serif 4", "Noto Sans Ethiopic", Georgia, serif;
+  --font-ethiopic: "Noto Sans Ethiopic", "Abyssinica SIL", "Inter", system-ui, sans-serif;
+
+  /* Never override root font-size! Respects <meta name="text-scale" content="scale"> */
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  accent-color: var(--accent-crimson);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-page: var(--bg-page-dark);
+    --bg-surface: var(--bg-surface-dark);
+    --bg-card: var(--bg-card-dark);
+    --bg-elevated: var(--bg-elevated-dark);
+    --text-primary: var(--text-primary-dark);
+    --text-secondary: var(--text-secondary-dark);
+    --border-subtle: var(--border-subtle-dark);
+    --accent-crimson: var(--accent-crimson-dark);
+    --accent-crimson-text: var(--accent-crimson-text-dark);
+    --accent-gold: var(--accent-gold-dark);
+    --rubric-red: var(--rubric-red-dark);
+    --focus-ring: var(--focus-ring-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg-page: light-dark(var(--bg-page-light), var(--bg-page-dark));
+    --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --bg-card: light-dark(var(--bg-card-light), var(--bg-card-dark));
+    --bg-elevated: light-dark(var(--bg-elevated-light), var(--bg-elevated-dark));
+    --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+    --text-secondary: light-dark(var(--text-secondary-light), var(--text-secondary-dark));
+    --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+    --accent-crimson: light-dark(var(--accent-crimson-light), var(--accent-crimson-dark));
+    --accent-crimson-text: light-dark(var(--accent-crimson-text-light), var(--accent-crimson-text-dark));
+    --accent-gold: light-dark(var(--accent-gold-light), var(--accent-gold-dark));
+    --rubric-red: light-dark(var(--rubric-red-light), var(--rubric-red-dark));
+    --focus-ring: light-dark(var(--focus-ring-light), var(--focus-ring-dark));
+    --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 5px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+/* ==========================================================================
+   3. Document Base, Safe Areas & Scroll Containers
+   ========================================================================== */
+
+html {
+  container-type: scroll-state;
+  scroll-padding-top: 4.5rem;
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-ui);
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  line-height: 1.55;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, li, .verse-body {
+  text-wrap: pretty;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+:where(button, select, input:not([type="checkbox"], [type="radio"]), [role="button"], nav a, label:has(input[type="checkbox"], input[type="radio"])) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+
+:where(button, a, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
+  z-index: 60;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  background: var(--accent-crimson);
+  color: var(--accent-crimson-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ==========================================================================
+   4. Auto-Hiding Single-Row Top Bar (<= 12% viewport height)
+   ========================================================================== */
+
+.top-bar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background-color: color-mix(in oklab, var(--bg-surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-block-end: 1px solid var(--border-subtle);
+  padding-block: 0.35rem;
+  padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-block-start: max(0.35rem, env(safe-area-inset-top, 0px));
+  max-block-size: 11.75dvh;
+  transition: transform 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-bar {
+    transition: none;
+  }
+}
+
+@container scroll-state((scrolled: bottom) and (scrollable: top)) {
+  .top-bar {
+    transform: translateY(-100%);
+  }
+}
+
+.top-bar:focus-within {
+  transform: none;
+}
+
+.top-bar.is-hidden:not(:focus-within) {
+  transform: translateY(-100%);
+}
+
+.top-bar-inner {
+  max-inline-size: 78rem;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+}
+
+.top-bar-left,
+.top-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+
+.top-bar-left {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.top-bar-right {
+  flex: 0 0 auto;
+}
+
+.location-pill {
+  min-inline-size: 0;
+  flex-shrink: 1;
+}
+
+/* ==========================================================================
+   5. Responsive Toolbar & Pill Buttons
+   ========================================================================== */
+
+[role="toolbar"] {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+[role="toolbar"]::-webkit-scrollbar {
+  display: none;
+}
+
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  .toolbar-btn:hover:not([aria-disabled="true"]) {
+    background: var(--bg-elevated);
+  }
+}
+
+.toolbar-btn[aria-pressed="true"],
+.toolbar-btn.is-active {
+  background: var(--accent-crimson);
+  color: var(--accent-crimson-text);
+  border-color: var(--accent-crimson);
+  outline: 2px solid transparent;
+}
+
+.toolbar-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.top-bar-right .lang-mode-cycle {
+  display: inline-flex;
+}
+
+.top-bar-right .lang-toolbar-group {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .top-bar-right .lang-mode-cycle {
+    display: none;
+  }
+
+  .top-bar-right .lang-toolbar-group {
+    display: flex;
+  }
+}
+
+/* ==========================================================================
+   6. Mixed Ethiopic + Latin Typography & Container Queries
+   ========================================================================== */
+
+.reader-stage {
+  container: reader / inline-size;
+  max-inline-size: 78rem;
+  margin-inline: auto;
+  padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
+  padding-block: 1rem calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.reading-surface {
+  --verse-size: calc(1.0625rem * var(--reader-scale, 1));
+  font-size: var(--verse-size);
+  font-size-adjust: from-font;
+}
+
+.script-en {
+  font-family: var(--font-serif);
+  line-height: 1.6;
+  max-inline-size: 62ch;
+}
+
+.script-am,
+.script-gez {
+  font-family: var(--font-ethiopic);
+  line-height: 1.75;
+  max-inline-size: 58ch;
+  font-size-adjust: from-font;
+}
+
+@supports not (font-size-adjust: from-font) {
+  .script-am,
+  .script-gez {
+    font-size: 1.04em;
+    line-height: 1.78;
+  }
+}
+
+.eotc-rubric {
+  color: var(--rubric-red);
+  font-weight: 600;
+}
+
+.heading-fluid {
+  font-size: clamp(1.25rem, 1.05rem + 1.1vw, 2rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* Parallel / Interlinear responsive columns inside reader-stage */
+.verse-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+@container reader (inline-size > 40rem) {
+  .verse-columns[data-cols="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+@container reader (inline-size > 58rem) {
+  .verse-columns[data-cols="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+/* Below-the-fold performance deferment for long chapters (Ps 119 = 176 verses) */
+.verse-row-deferred {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 5.5rem;
+}
+
+/* ==========================================================================
+   7. Highlights (CSS Custom Highlight API + <mark> fallback + User Highlights)
+   ========================================================================== */
+
+::highlight(search-match) {
+  background-color: #fde68a;
+  color: #1e1914;
+  text-decoration: underline 2px #8f5d0a;
+}
+
+mark[data-search-fallback="true"] {
+  background-color: #fde68a;
+  color: #1e1914;
+  text-decoration: underline 2px #8f5d0a;
+  border-radius: 2px;
+  padding-inline: 1px;
+}
+
+.user-highlight {
+  border-radius: 3px;
+  padding-block: 1px;
+  padding-inline: 2px;
+}
+
+.user-highlight--gold {
+  background-color: color-mix(in oklab, #f59e0b 26%, transparent);
+  border-block-end: 2px solid #b45309;
+}
+
+.user-highlight--rose {
+  background-color: color-mix(in oklab, #dc2626 20%, transparent);
+  border-block-end: 2px solid #b91c1c;
+}
+
+.user-highlight--sky {
+  background-color: color-mix(in oklab, #0284c7 20%, transparent);
+  border-block-end: 2px solid #0369a1;
+}
+
+.user-highlight--sage {
+  background-color: color-mix(in oklab, #16a34a 20%, transparent);
+  border-block-end: 2px solid #15803d;
+}
+
+/* ==========================================================================
+   8. Modal <dialog> & Scroll Containment (never lock html/body overflow)
+   ========================================================================== */
+
+dialog:modal:not(.nav-drawer) {
+  margin: auto;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  padding: 0;
+  max-inline-size: min(46rem, calc(100dvw - 1.5rem));
+  max-block-size: min(86dvh, 46rem);
+  inline-size: 100%;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32);
+}
+
+dialog::backdrop {
+  background: rgba(15, 11, 8, 0.58);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   9. Swipeable Navigation Drawer (<dialog> + scroll-snap + IntersectionObserver)
+   ========================================================================== */
+
+.nav-drawer {
+  --drawer-width: min(22rem, 84dvw, 100dvw - 24px);
+  --drawer-backdrop: 0;
+
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+}
+
+.nav-drawer::backdrop {
+  background: #000;
+  opacity: calc(var(--drawer-backdrop) / 2);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.nav-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.nav-drawer-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.nav-drawer-scroller::after {
+  content: "";
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.nav-drawer:focus {
+  outline: none;
+}
+
+.nav-drawer-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  inline-size: var(--drawer-width);
+  max-inline-size: var(--drawer-width);
+  height: 100svh;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-inline-end: 1px solid var(--border-subtle);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-align: start;
+  scrollbar-width: thin;
+  padding-block-start: env(safe-area-inset-top, 0px);
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+@supports (animation-timeline: scroll()) {
+  .nav-drawer {
+    timeline-scope: --drawer-fade;
+    animation: fade-drawer-backdrop linear both;
+    animation-timeline: --drawer-fade;
+  }
+
+  .nav-drawer-scroller {
+    scroll-timeline: --drawer-fade x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes fade-drawer-backdrop {
+    0% {
+      --drawer-backdrop: 1;
+    }
+    100% {
+      --drawer-backdrop: 0;
+    }
+  }
+}
+
+/* ==========================================================================
+   10. Popovers & Anchor Positioning (+ @oddbird/popover-polyfill selector)
+   ========================================================================== */
+
+[popover] {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.875rem;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.22);
+}
+
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+[popover]:is(:popover-open, .\:popover-open) {
+  display: block;
+}
+
+.settings-trigger {
+  anchor-name: --settings-trigger;
+}
+
+.settings-popover {
+  inline-size: min(21rem, calc(100dvw - 1.5rem));
+  max-block-size: calc(100dvh - 5rem);
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+@supports (position-area: block-end) {
+  .settings-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    margin-block-start: 0.45rem;
+    position-anchor: --settings-trigger;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .settings-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+}
+
+/* ==========================================================================
+   11. Sticky Mini Audio Player
+   ========================================================================== */
+
+.audio-dock {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: 30;
+  background: color-mix(in oklab, var(--bg-surface) 96%, transparent);
+  backdrop-filter: blur(12px);
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: 0.5rem;
+  padding-block-end: max(0.6rem, env(safe-area-inset-bottom, 0px));
+  padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+/* ==========================================================================
+   12. Forced Colors Mode (High Contrast)
+   ========================================================================== */
+
+@media (forced-colors: active) {
+  :root {
+    --bg-page: Canvas;
+    --bg-surface: Canvas;
+    --bg-card: Canvas;
+    --bg-elevated: Canvas;
+    --text-primary: CanvasText;
+    --text-secondary: GrayText;
+    --border-subtle: ButtonBorder;
+    --accent-crimson: Highlight;
+    --accent-crimson-text: HighlightText;
+    --accent-gold: LinkText;
+    --rubric-red: LinkText;
+    --focus-ring: Highlight;
+  }
+
+  .toolbar-btn,
+  dialog:modal,
+  [popover],
+  .top-bar,
+  .audio-dock {
+    border: 1px solid ButtonBorder;
+  }
+
+  .toolbar-btn[aria-pressed="true"],
+  .toolbar-btn.is-active {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .user-highlight {
+    outline: 1px solid Highlight;
+  }
+}
