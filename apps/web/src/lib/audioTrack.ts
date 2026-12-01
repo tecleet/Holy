@@ -5,6 +5,7 @@ import {
   type LangCode,
   type ResolvedAudioResult
 } from '@biblevdawit/core';
+import { isOfflineWasmTtsSupported } from './offlineTts';
 
 export interface ChapterAudioResolution {
   resolved: ResolvedAudioResult;
@@ -14,20 +15,25 @@ export interface ChapterAudioResolution {
 }
 
 /**
- * Checks whether the current browser/OS exposes a SpeechSynthesis voice for the requested language.
- * English voices are assumed available on modern desktop/mobile browsers when voices load lazily;
- * Amharic voices are reported only when an `am*` voice is actually registered by the OS.
+ * Checks whether the current browser/OS exposes a native SpeechSynthesis voice for the language.
  */
 export function hasDeviceSpeechVoice(lang: 'en' | 'am'): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   try {
     const voices = window.speechSynthesis.getVoices();
-    if (voices.length === 0) return lang === 'en';
+    if (voices.length === 0) return false;
     const prefix = lang === 'am' ? 'am' : 'en';
-    return voices.some((v) => v.lang.toLowerCase().startsWith(prefix)) || (lang === 'en' && voices.length > 0);
+    return voices.some((v) => v.lang.toLowerCase().startsWith(prefix));
   } catch {
-    return lang === 'en';
+    return false;
   }
+}
+
+/**
+ * Returns true when either native device SpeechSynthesis OR the bundled offline eSpeak-NG WASM engine can speak `lang`.
+ */
+export function canSpeakLanguage(lang: 'en' | 'am'): boolean {
+  return hasDeviceSpeechVoice(lang) || isOfflineWasmTtsSupported();
 }
 
 /**
@@ -47,7 +53,9 @@ export function resolveUiChapterAudio(
     const buttonLabel =
       resolved.selectedTrack.tier === 'human'
         ? `Human ${langTag}`
-        : `AI Read-Aloud ${langTag}`;
+        : hasDeviceSpeechVoice(resolved.selectedTrack.lang === 'am' ? 'am' : 'en')
+          ? `AI Read-Aloud ${langTag}`
+          : `Offline Voice ${langTag}`;
     return { resolved, activeTrack: resolved.selectedTrack, buttonLabel };
   }
 
@@ -59,34 +67,31 @@ export function resolveUiChapterAudio(
   const enTts = chEntry?.tracks.find((t) => t.lang === 'en' && t.tier === 'tts') ?? null;
 
   if (audioLang === 'am') {
-    if (amTts && hasDeviceSpeechVoice('am')) {
+    if (amTts && canSpeakLanguage('am')) {
       return {
         resolved,
         activeTrack: amTts,
-        buttonLabel: 'AI Read-Aloud AM'
+        buttonLabel: hasDeviceSpeechVoice('am') ? 'AI Read-Aloud AM' : 'Offline Voice AM'
       };
     }
 
-    // Device lacks an Amharic speech voice (common on macOS/iOS/Linux) or AM audio is unavailable:
-    // fall back to playable Human English recording first, then working English Read-Aloud.
+    // Amharic text is unavailable for this chapter: fall back honestly to Human EN or EN Read-Aloud.
     const enHuman = resolveChapterAudio(bookAudio, chapter, ['en']).selectedTrack;
     if (enHuman) {
       return {
         resolved,
         activeTrack: enHuman,
         buttonLabel: 'Human EN Audio',
-        fallbackNotice: 'Amharic audio unavailable for this book — playing Human English recording.'
+        fallbackNotice: 'Amharic audio unavailable for this chapter — playing Human English recording.'
       };
     }
 
-    if (enTts) {
+    if (enTts && canSpeakLanguage('en')) {
       return {
         resolved,
         activeTrack: enTts,
         buttonLabel: 'Read-Aloud EN',
-        fallbackNotice: amTts
-          ? 'No Amharic voice installed on this browser — reading English text aloud.'
-          : 'Amharic audio unavailable — reading English text aloud.'
+        fallbackNotice: 'Amharic text unavailable for this chapter — reading English text aloud.'
       };
     }
 
@@ -94,17 +99,17 @@ export function resolveUiChapterAudio(
       return {
         resolved,
         activeTrack: amTts,
-        buttonLabel: 'AI Read-Aloud AM'
+        buttonLabel: 'Offline Voice AM'
       };
     }
   }
 
   if (audioLang === 'en') {
-    if (enTts) {
+    if (enTts && canSpeakLanguage('en')) {
       return {
         resolved,
         activeTrack: enTts,
-        buttonLabel: 'AI Read-Aloud EN'
+        buttonLabel: hasDeviceSpeechVoice('en') ? 'AI Read-Aloud EN' : 'Offline Voice EN'
       };
     }
     const amHuman = resolveChapterAudio(bookAudio, chapter, ['am']).selectedTrack;
@@ -116,11 +121,12 @@ export function resolveUiChapterAudio(
         fallbackNotice: 'English audio unavailable for this chapter — playing Human Amharic recording.'
       };
     }
-    if (amTts && hasDeviceSpeechVoice('am')) {
+    if (amTts && canSpeakLanguage('am')) {
       return {
         resolved,
         activeTrack: amTts,
-        buttonLabel: 'AI Read-Aloud AM'
+        buttonLabel: hasDeviceSpeechVoice('am') ? 'AI Read-Aloud AM' : 'Offline Voice AM',
+        fallbackNotice: 'English text unavailable for this chapter — reading Amharic text aloud.'
       };
     }
   }

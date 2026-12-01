@@ -94,7 +94,8 @@ const WEEKDAY_ALIASES: Array<{ dayKey: Exclude<WudaseDayKey, 'daily' | 'anqetse_
 
 function normalizeForMatch(raw: string): string {
   return normalizeEthiopic(raw.normalize('NFC').toLowerCase())
-    .replace(/[()[\]{}.,'"]/g, ' ')
+    .replace(/[()[\]{}.,'"·፡፤፥፧።]+/g, ' ')
+    .replace(/(?:^|\s)ቍ(?:\s|$)/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -189,6 +189,8 @@ export interface MisbakDay {
   ethiopianDay: number;
   hasEntry: boolean;
   lines: string[];
+  am?: string;
+  en?: string;
   psalmRef?: string;
   type?: string;
   audioUrl?: string;
@@ -203,7 +205,10 @@ export interface GitsaweDay {
   commemoration?: string;
   readings?: Record<string, string>;
   am?: string;
+  en?: string;
   gez?: string;
+  audioUrl?: string;
+  audioFormat?: AudioFormat;
 }
 
 export interface GitsaweMonth {

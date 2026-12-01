@@ -18,12 +18,14 @@ async function fetchAndStoreJsonPaths(
   paths: string[],
   packId: PackId,
   onProgress: (p: PackProgress) => void,
+  cacheBustVersion?: string,
   signal?: AbortSignal
 ): Promise<{ itemCount: number; byteCount: number }> {
   let completed = 0;
   let byteCount = 0;
   const total = paths.length;
   const CONCURRENCY = 10;
+  onProgress({ packId, completed: 0, total, bytes: 0 });
 
   let cursor = 0;
   async function worker() {
@@ -34,7 +36,11 @@ async function fetchAndStoreJsonPaths(
       const idx = cursor++;
       const rel = paths[idx];
       if (!rel) continue;
-      const res = await fetchDataWithFallback(rel, { signal });
+      const res = await fetchDataWithFallback(rel, {
+        signal,
+        cache: 'no-cache',
+        ...(cacheBustVersion ? { cacheBustVersion } : {})
+      });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} downloading ${rel}`);
       }
@@ -45,9 +51,7 @@ async function fetchAndStoreJsonPaths(
       byteCount += itemBytes;
       await putOfflineJson(rel, parsed);
       completed++;
-      if (completed % 5 === 0 || completed === total) {
-        onProgress({ packId, completed, total, bytes: byteCount });
-      }
+      onProgress({ packId, completed, total, bytes: byteCount });
     }
   }
 
@@ -66,6 +70,7 @@ export async function downloadOfflinePack(
 ): Promise<OfflinePackRecord> {
   const paths: string[] = ['manifest.json'];
   let label = '';
+  const versionStamp = manifest.generatedAt || undefined;
 
   if (packId === 'dawit') {
     label = 'Mezmure Dawit (Psalms 1–151 + Crosswalk)';
@@ -86,7 +91,11 @@ export async function downloadOfflinePack(
       `liturgy/senkessar/${today.liturgyMonth}.json`
     );
     try {
-      const idxRes = await fetchDataWithFallback('liturgy/melkaa/index.json', { signal });
+      const idxRes = await fetchDataWithFallback('liturgy/melkaa/index.json', {
+        signal,
+        cache: 'no-cache',
+        ...(versionStamp ? { cacheBustVersion: versionStamp } : {})
+      });
       if (idxRes.ok) {
         const idx = await parseJsonResponse<MelkaaIndex>(idxRes, 'liturgy/melkaa/index.json');
         for (const entry of idx.entries) {
@@ -95,19 +104,6 @@ export async function downloadOfflinePack(
       }
     } catch {
       // Best-effort melkaa prefetch
-    }
-
-    // Cache local begena ambient track via CacheStorage (only 200 OK non-opaque)
-    if ('caches' in window) {
-      try {
-        const cache = await caches.open(AUDIO_CACHE_NAME);
-        const audioRes = await fetchDataWithFallback('audio/begena.mp3', { signal });
-        if (audioRes.ok && audioRes.status === 200 && audioRes.type !== 'opaque') {
-          await cache.put('/audio/begena.mp3', audioRes);
-        }
-      } catch {
-        // Optional offline audio cache
-      }
     }
   } else {
     label = 'Full 81+ Book Trilingual Scripture & Search Index';
@@ -119,7 +115,11 @@ export async function downloadOfflinePack(
       }
     }
     try {
-      const sRes = await fetchDataWithFallback('search/manifest.json', { signal });
+      const sRes = await fetchDataWithFallback('search/manifest.json', {
+        signal,
+        cache: 'no-cache',
+        ...(versionStamp ? { cacheBustVersion: versionStamp } : {})
+      });
       if (sRes.ok) {
         const sm = await parseJsonResponse<SearchManifest>(sRes, 'search/manifest.json');
         paths.push('search/manifest.json');
@@ -133,7 +133,23 @@ export async function downloadOfflinePack(
   }
 
   const deduped = Array.from(new Set(paths));
-  const stats = await fetchAndStoreJsonPaths(deduped, packId, onProgress, signal);
+  const stats = await fetchAndStoreJsonPaths(deduped, packId, onProgress, versionStamp, signal);
+
+  // Cache local begena ambient track via CacheStorage after JSON packs finish cleanly
+  if (packId === 'liturgy' && 'caches' in window) {
+    try {
+      const cache = await caches.open(AUDIO_CACHE_NAME);
+      const audioRes = await fetchDataWithFallback('audio/begena.mp3', {
+        signal,
+        cache: 'no-cache'
+      });
+      if (audioRes.ok && audioRes.status === 200 && audioRes.type !== 'opaque') {
+        await cache.put('/audio/begena.mp3', audioRes);
+      }
+    } catch {
+      // Optional offline audio cache
+    }
+  }
   const record: OfflinePackRecord = {
     packId,
     label,

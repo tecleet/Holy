@@ -24,9 +24,18 @@ import {
   type LangCode,
   type Manifest
 } from '@biblevdawit/core';
-import { hasDeviceSpeechVoice, resolveUiChapterAudio } from '../lib/audioTrack';
+import {
+  canSpeakLanguage,
+  hasDeviceSpeechVoice,
+  resolveUiChapterAudio
+} from '../lib/audioTrack';
 import { fetchBookAudio, fetchChapter } from '../lib/dataClient';
 import type { LocalPrefs } from '../lib/db';
+import {
+  isOfflineWasmTtsSupported,
+  synthesizeOfflineSpeechWavUrl,
+  warmOfflineVoiceEngine
+} from '../lib/offlineTts';
 
 export type AudioPlayRequest =
   | {
@@ -129,14 +138,19 @@ export function StickyAudioPlayer({
   onAnnounce
 }: StickyAudioPlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement>(null);
   const begenaRef = useRef<HTMLAudioElement>(null);
   const speechSessionRef = useRef(0);
   const autoStartKeyRef = useRef('');
+  const wasmUrlCacheRef = useRef<Map<number, Promise<string>>>(new Map());
+  const wasmResolvedUrlsRef = useRef<string[]>([]);
 
   const [bookAudio, setBookAudio] = useState<BookAudioPayload | null>(null);
   const [audioLoading, setAudioLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [ttsActive, setTtsActive] = useState(false);
+  const [ttsEngine, setTtsEngine] = useState<'browser' | 'wasm' | null>(null);
+  const [ttsSynthesizing, setTtsSynthesizing] = useState(false);
   const [ttsChunks, setTtsChunks] = useState<string[]>([]);
   const [ttsIndex, setTtsIndex] = useState(0);
   const [ttsLangActive, setTtsLangActive] = useState<'en' | 'am'>('en');
@@ -152,6 +166,9 @@ export function StickyAudioPlayer({
   const today = useMemo(() => getTodayWorshipSummary(), []);
 
   useEffect(() => {
+    if (isOfflineWasmTtsSupported()) {
+      warmOfflineVoiceEngine();
+    }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const onVoices = () => setVoiceTick((t) => t + 1);
     window.speechSynthesis.addEventListener?.('voiceschanged', onVoices);
@@ -213,13 +230,30 @@ export function StickyAudioPlayer({
     return chapterAudioResolution?.activeTrack ?? null;
   }, [request, chapterAudioResolution]);
 
+  const revokeCachedWasmUrls = useCallback(() => {
+    for (const url of wasmResolvedUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    wasmResolvedUrlsRef.current = [];
+    wasmUrlCacheRef.current.clear();
+  }, []);
+
   const stopAllSpeech = useCallback(() => {
     speechSessionRef.current += 1;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    const ttsAudio = ttsAudioRef.current;
+    if (ttsAudio) {
+      ttsAudio.pause();
+      ttsAudio.removeAttribute('src');
+    }
+    revokeCachedWasmUrls();
     setTtsActive(false);
-  }, []);
+    setTtsSynthesizing(false);
+  }, [revokeCachedWasmUrls]);
+
+  useEffect(() => () => revokeCachedWasmUrls(), [revokeCachedWasmUrls]);
 
   const handleStep = useCallback(
     (delta: number) => {
@@ -257,28 +291,112 @@ export function StickyAudioPlayer({
   }, [handleStep, onAnnounce, prefs.continuousPlay, request, sleepMode, today.dawitRange.end]);
 
   const speakChunkQueue = useCallback(
-    (chunks: string[], startIndex: number, lang: 'en' | 'am') => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        setAudioError('Browser speech synthesis is unavailable on this device.');
-        return;
-      }
+    (chunks: string[], startIndex: number, lang: 'en' | 'am', forceWasm = false) => {
       if (chunks.length === 0) {
         setAudioError('No readable text available for this selection.');
         return;
       }
+
       const clampedStart = Math.max(0, Math.min(chunks.length - 1, startIndex));
+      const useBrowserSpeech = !forceWasm && hasDeviceSpeechVoice(lang);
+      const useWasmSpeech = !useBrowserSpeech && isOfflineWasmTtsSupported();
+
+      if (!useBrowserSpeech && !useWasmSpeech) {
+        setAudioError('Speech synthesis is unavailable on this browser.');
+        return;
+      }
+
       const sessionId = speechSessionRef.current + 1;
       speechSessionRef.current = sessionId;
-      window.speechSynthesis.cancel();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      if (ttsAudioRef.current) {
+        ttsAudioRef.current.pause();
+      }
+      revokeCachedWasmUrls();
 
-      const voice = pickBestVoice(lang);
       setTtsChunks(chunks);
       setTtsIndex(clampedStart);
       setTtsLangActive(lang);
+      setTtsEngine(useWasmSpeech ? 'wasm' : 'browser');
       setTtsActive(true);
       setPlaying(true);
       setAudioError(null);
 
+      if (useWasmSpeech) {
+        const getOrSynthChunk = (idx: number): Promise<string> => {
+          const existing = wasmUrlCacheRef.current.get(idx);
+          if (existing) return existing;
+          const p = synthesizeOfflineSpeechWavUrl(chunks[idx]!, lang).then((blobUrl) => {
+            if (speechSessionRef.current === sessionId) {
+              wasmResolvedUrlsRef.current.push(blobUrl);
+            } else {
+              URL.revokeObjectURL(blobUrl);
+            }
+            return blobUrl;
+          });
+          wasmUrlCacheRef.current.set(idx, p);
+          return p;
+        };
+
+        const playWasmChunk = async (idx: number) => {
+          if (speechSessionRef.current !== sessionId) return;
+          if (idx >= chunks.length) {
+            handleTrackEnded();
+            return;
+          }
+          setTtsIndex(idx);
+          setTtsSynthesizing(true);
+          try {
+            const url = await getOrSynthChunk(idx);
+            if (speechSessionRef.current !== sessionId) return;
+            setTtsSynthesizing(false);
+
+            // Pre-synthesize the next segment in background so transitions have zero gap
+            if (idx + 1 < chunks.length) {
+              void getOrSynthChunk(idx + 1).catch(() => undefined);
+            }
+
+            const ttsAudio = ttsAudioRef.current;
+            if (!ttsAudio) {
+              setTtsActive(false);
+              setPlaying(false);
+              return;
+            }
+            ttsAudio.onended = () => {
+              if (speechSessionRef.current === sessionId) {
+                void playWasmChunk(idx + 1);
+              }
+            };
+            ttsAudio.onerror = () => {
+              if (speechSessionRef.current === sessionId) {
+                setTtsActive(false);
+                setPlaying(false);
+                setAudioError('Offline voice playback interrupted.');
+              }
+            };
+            ttsAudio.src = url;
+            ttsAudio.playbackRate = prefs.audioRate;
+            await ttsAudio.play();
+            setPlaying(true);
+          } catch (err) {
+            if (speechSessionRef.current === sessionId) {
+              setTtsSynthesizing(false);
+              setTtsActive(false);
+              setPlaying(false);
+              setAudioError(
+                err instanceof Error ? err.message : 'Unable to initialize offline voice engine.'
+              );
+            }
+          }
+        };
+
+        void playWasmChunk(clampedStart);
+        return;
+      }
+
+      const voice = pickBestVoice(lang);
       const speakNext = (idx: number) => {
         if (speechSessionRef.current !== sessionId) return;
         if (idx >= chunks.length) {
@@ -290,41 +408,56 @@ export function StickyAudioPlayer({
         utter.lang = lang === 'am' ? 'am-ET' : 'en-US';
         if (voice) utter.voice = voice;
         utter.rate = prefs.audioRate;
+        const startedAt = performance.now();
         utter.onend = () => {
-          if (speechSessionRef.current === sessionId) {
-            speakNext(idx + 1);
+          if (speechSessionRef.current !== sessionId) return;
+          const elapsed = performance.now() - startedAt;
+          if (elapsed < 80 && chunks[idx]!.length > 10 && isOfflineWasmTtsSupported()) {
+            // Silent/stub browser speechSynthesis detected: fall back cleanly to offline WASM instead of skipping chapter.
+            speakChunkQueue(chunks, idx, lang, true);
+            return;
           }
+          speakNext(idx + 1);
         };
         utter.onerror = () => {
-          if (speechSessionRef.current === sessionId) {
-            setTtsActive(false);
-            setPlaying(false);
-            setAudioError('Read-aloud interrupted by browser speech engine.');
+          if (speechSessionRef.current !== sessionId) return;
+          if (isOfflineWasmTtsSupported()) {
+            speakChunkQueue(chunks, idx, lang, true);
+            return;
           }
+          setTtsActive(false);
+          setPlaying(false);
+          setAudioError('Read-aloud interrupted by browser speech engine.');
         };
         window.speechSynthesis.speak(utter);
       };
 
       speakNext(clampedStart);
     },
-    [handleTrackEnded, prefs.audioRate]
+    [handleTrackEnded, prefs.audioRate, revokeCachedWasmUrls]
   );
 
   const startChapterOrRequestSpeech = useCallback(
-    async (startAtIdx = 0) => {
+    async (startAtIdx = 0, forcedLang?: 'en' | 'am') => {
       if (!request) return;
       if (request.kind === 'tts') {
-        let targetLang: 'en' | 'am' = request.lang;
-        let rawLines = request.chunks;
-        if (targetLang === 'am' && !hasDeviceSpeechVoice('am')) {
+        let targetLang: 'en' | 'am' = forcedLang ?? request.lang;
+        let rawLines = targetLang === 'en' && request.lang === 'am' && request.fallbackEnChunks?.length
+          ? request.fallbackEnChunks
+          : request.chunks;
+
+        if (targetLang === 'am' && !canSpeakLanguage('am')) {
           if (request.fallbackEnChunks && request.fallbackEnChunks.length > 0) {
             targetLang = 'en';
             rawLines = request.fallbackEnChunks;
-            setVoiceNotice('No Amharic voice on this browser — reading English aloud.');
+            setVoiceNotice('Speech synthesis unavailable for Amharic — reading English aloud.');
           } else {
-            setAudioError('No Amharic speech voice installed on this browser/OS.');
+            setAudioError('Amharic speech voice is unavailable on this browser/OS.');
             return;
           }
+        }
+        if (targetLang === 'am' && !hasDeviceSpeechVoice('am') && isOfflineWasmTtsSupported()) {
+          setVoiceNotice('Speaking Amharic via bundled Offline eSpeak Voice.');
         }
         const chunks = splitSpeechChunks(rawLines);
         speakChunkQueue(chunks, startAtIdx, targetLang);
@@ -332,36 +465,51 @@ export function StickyAudioPlayer({
       }
 
       if (request.kind !== 'chapter') return;
-      if (prefs.audioLang === 'gez' && !activeTrack) return;
+      if (prefs.audioLang === 'gez' && !activeTrack && !forcedLang) return;
 
       const desiredLang: 'en' | 'am' =
-        activeTrack?.lang === 'am' || activeTrack?.lang === 'en'
+        forcedLang ??
+        (activeTrack?.lang === 'am' || activeTrack?.lang === 'en'
           ? activeTrack.lang
           : prefs.audioLang === 'am'
             ? 'am'
-            : 'en';
+            : 'en');
 
       try {
         const ch = await fetchChapter(request.canonId, request.chapter);
         let useLang: 'en' | 'am' = desiredLang;
-        if (useLang === 'am' && !hasDeviceSpeechVoice('am')) {
+        if (useLang === 'am' && !canSpeakLanguage('am')) {
           const hasEn = ch.verses.some((v) => Boolean(v.en?.trim()));
           if (hasEn) {
             useLang = 'en';
-            setVoiceNotice('No Amharic speech voice on this device — reading English text aloud.');
+            setVoiceNotice('No Amharic voice available on this device — reading English text aloud.');
           } else {
-            setAudioError('No Amharic speech voice installed on this device.');
+            setAudioError('No Amharic speech voice available on this device.');
             return;
           }
         }
 
-        const lines = ch.verses
+        let lines = ch.verses
           .map((v) => (useLang === 'am' ? v.am : v.en))
           .filter((s): s is string => Boolean(s?.trim()));
+
+        if (lines.length === 0 && useLang === 'am') {
+          const enLines = ch.verses
+            .map((v) => v.en)
+            .filter((s): s is string => Boolean(s?.trim()));
+          if (enLines.length > 0 && canSpeakLanguage('en')) {
+            useLang = 'en';
+            lines = enLines;
+            setVoiceNotice('Amharic text unavailable for this chapter — reading English text aloud.');
+          }
+        }
 
         if (lines.length === 0) {
           setAudioError(`No ${useLang.toUpperCase()} text available to read aloud in this chapter.`);
           return;
+        }
+        if (useLang === 'am' && !hasDeviceSpeechVoice('am') && isOfflineWasmTtsSupported()) {
+          setVoiceNotice('Speaking Amharic via bundled Offline eSpeak Voice.');
         }
         const chunks = splitSpeechChunks(lines);
         speakChunkQueue(chunks, startAtIdx, useLang);
@@ -443,10 +591,13 @@ export function StickyAudioPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTrack?.url, activeTrack?.tier, activeTrack?.lang, activeTrack?.startSec, audioLoading, request, prefs.audioLang]);
 
-  // Sync playbackRate
+  // Sync playbackRate across main audio & offline WASM TTS audio
   useEffect(() => {
     if (audioRef.current) {
       audioRef.current.playbackRate = prefs.audioRate;
+    }
+    if (ttsAudioRef.current) {
+      ttsAudioRef.current.playbackRate = prefs.audioRate;
     }
   }, [prefs.audioRate]);
 
@@ -507,6 +658,15 @@ export function StickyAudioPlayer({
     }
 
     if (ttsActive) {
+      if (ttsEngine === 'wasm' && ttsAudioRef.current?.src) {
+        if (ttsAudioRef.current.paused) {
+          void ttsAudioRef.current.play().then(() => setPlaying(true));
+        } else {
+          ttsAudioRef.current.pause();
+          setPlaying(false);
+        }
+        return;
+      }
       stopAllSpeech();
       setPlaying(false);
     } else if (ttsChunks.length > 0) {
@@ -523,6 +683,7 @@ export function StickyAudioPlayer({
     stopAllSpeech,
     ttsActive,
     ttsChunks,
+    ttsEngine,
     ttsIndex,
     ttsLangActive
   ]);
@@ -570,6 +731,11 @@ export function StickyAudioPlayer({
 
   const isTtsPlayback = !activeTrack?.url && (activeTrack?.tier === 'tts' || request.kind === 'tts');
 
+  const activeTtsLang = (ttsActive ? ttsLangActive : activeTrack?.lang ?? 'en') === 'am' ? 'am' : 'en';
+  const usingOfflineVoice =
+    ttsEngine === 'wasm' ||
+    (!hasDeviceSpeechVoice(activeTtsLang) && isOfflineWasmTtsSupported());
+
   const tierBadge = (() => {
     if (request.kind === 'chapter' && prefs.audioLang === 'gez') {
       return { label: "Ge'ez Text Only", cls: 'border-dashed text-[var(--text-secondary)]' };
@@ -581,7 +747,7 @@ export function StickyAudioPlayer({
       };
     }
     return {
-      label: `AI Read-Aloud (${(ttsActive ? ttsLangActive : activeTrack?.lang ?? 'en').toUpperCase()})`,
+      label: `${usingOfflineVoice ? 'Offline Voice' : 'AI Read-Aloud'} (${activeTtsLang.toUpperCase()})`,
       cls: 'bg-[var(--bg-elevated)] text-[var(--accent-gold)]'
     };
   })();
@@ -606,9 +772,10 @@ export function StickyAudioPlayer({
         onEnded={handleTrackEnded}
         onError={() => {
           setPlaying(false);
-          setAudioError('Remote stream unavailable offline — tap Read Aloud (EN) or switch language.');
+          setAudioError('Remote audio stream unavailable — tap Offline Voice Read-Aloud or switch language.');
         }}
       />
+      <audio ref={ttsAudioRef} preload="none" />
       <audio ref={begenaRef} src={BEGENA_AMBIENT_TRACK.url} loop preload="none" />
 
       <div className="max-w-[78rem] mx-auto space-y-2">
@@ -631,9 +798,11 @@ export function StickyAudioPlayer({
                 </p>
               ) : isTtsPlayback ? (
                 <p className="text-[0.7rem] text-[var(--text-secondary)]">
-                  {ttsChunks.length > 0
-                    ? `Segment ${ttsIndex + 1} / ${ttsChunks.length} · Browser Read-Aloud`
-                    : 'Ready to read aloud'}
+                  {ttsSynthesizing
+                    ? `Synthesizing offline voice (${ttsIndex + 1} / ${ttsChunks.length})…`
+                    : ttsChunks.length > 0
+                      ? `Segment ${ttsIndex + 1} / ${ttsChunks.length} · ${usingOfflineVoice ? 'Offline eSpeak Voice' : 'Browser Read-Aloud'}`
+                      : 'Ready to read aloud'}
                 </p>
               ) : null}
             </div>
@@ -830,13 +999,24 @@ export function StickyAudioPlayer({
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--rubric-red)]">
             <span>{audioError}</span>
             {request.kind === 'chapter' && (
-              <button
-                type="button"
-                className="toolbar-btn text-xs px-2.5 py-0.5"
-                onClick={() => void startChapterOrRequestSpeech(0)}
-              >
-                Read Aloud via Browser Speech
-              </button>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  className="toolbar-btn text-xs px-2.5 py-0.5"
+                  onClick={() => void startChapterOrRequestSpeech(0, prefs.audioLang === 'am' ? 'am' : 'en')}
+                >
+                  Read Aloud ({prefs.audioLang === 'am' ? 'AM' : 'EN'})
+                </button>
+                {prefs.audioLang === 'am' && (
+                  <button
+                    type="button"
+                    className="toolbar-btn text-xs px-2.5 py-0.5"
+                    onClick={() => void startChapterOrRequestSpeech(0, 'en')}
+                  >
+                    Read Aloud (EN)
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

@@ -15,7 +15,7 @@ import {
   type SenkessarMonth,
   type WudaseData
 } from '@biblevdawit/core';
-import { hasDeviceSpeechVoice } from '../lib/audioTrack';
+import { canSpeakLanguage, hasDeviceSpeechVoice } from '../lib/audioTrack';
 import {
   fetchGitsaweMonth,
   fetchLiturgyCompanions,
@@ -202,6 +202,48 @@ function formatMelkaaStanza(raw: string): string {
   return wrapEthiopicPunct(withoutNum);
 }
 
+function pickLiturgicalSpeech(
+  amText: string | undefined,
+  enText: string | undefined,
+  audioLang: LangCode
+): { lang: 'am' | 'en'; chunks: string[]; fallbackEnChunks: string[]; label: string } | null {
+  const amLines = amText
+    ? amText
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+    : [];
+  const enLines = enText
+    ? enText
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+    : [];
+  const canAm = amLines.length > 0 && canSpeakLanguage('am');
+  const canEn = enLines.length > 0 && canSpeakLanguage('en');
+
+  if (audioLang === 'am' && canAm) {
+    return {
+      lang: 'am',
+      chunks: amLines,
+      fallbackEnChunks: enLines,
+      label: hasDeviceSpeechVoice('am') ? 'AM' : 'AM Offline'
+    };
+  }
+  if (canEn) {
+    return { lang: 'en', chunks: enLines, fallbackEnChunks: enLines, label: 'EN' };
+  }
+  if (canAm) {
+    return {
+      lang: 'am',
+      chunks: amLines,
+      fallbackEnChunks: enLines,
+      label: hasDeviceSpeechVoice('am') ? 'AM' : 'AM Offline'
+    };
+  }
+  return null;
+}
+
 export function LiturgyHub({
   module,
   wudaseKey,
@@ -364,6 +406,22 @@ export function LiturgyHub({
     const avail: LangCode[] = (['gez', 'am'] as const).filter((l) => Boolean(activeSeatatHour[l]));
     return resolveLiturgyColumns(avail, prefs);
   }, [activeSeatatHour, prefs]);
+
+  const misbakCols = useMemo(() => {
+    if (!activeMisbak) return { effectiveColumns: ['gez'] as LangCode[], missingRequestedLangs: [] as LangCode[] };
+    const avail: LangCode[] = [];
+    if (activeMisbak.lines.length > 0) avail.push('gez');
+    if (activeMisbak.am) avail.push('am');
+    if (activeMisbak.en) avail.push('en');
+    return resolveLiturgyColumns(avail.length > 0 ? avail : ['gez'], prefs);
+  }, [activeMisbak, prefs]);
+
+  const gitsaweCols = useMemo(() => {
+    if (!activeGitsawe) return { effectiveColumns: ['gez', 'am'] as LangCode[], missingRequestedLangs: [] as LangCode[] };
+    const avail: LangCode[] = ['gez', 'am'];
+    if (activeGitsawe.en) avail.push('en');
+    return resolveLiturgyColumns(avail, prefs);
+  }, [activeGitsawe, prefs]);
 
   const renderMissingLangBanner = (missing: LangCode[], available: LangCode[]) => {
     if (missing.length === 0 || !onChangeDisplayMode) return null;
@@ -551,45 +609,33 @@ export function LiturgyHub({
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  {(activeWudase.content.en || (activeWudase.content.am && hasDeviceSpeechVoice('am'))) && (
-                    <button
-                      type="button"
-                      className="toolbar-btn is-active px-3.5 text-xs"
-                      onClick={() => {
-                        const enLines = activeWudase.content.en
-                          ? activeWudase.content.en.split('\n').filter(Boolean)
-                          : [];
-                        const amLines = activeWudase.content.am
-                          ? activeWudase.content.am.split('\n').filter(Boolean)
-                          : [];
-                        const wantAm =
-                          prefs.audioLang === 'am' &&
-                          amLines.length > 0 &&
-                          (hasDeviceSpeechVoice('am') || enLines.length === 0);
-                        onPlayAudio({
-                          kind: 'tts',
-                          title: toReadableHeading(activeWudase.title.en ?? activeWudase.id),
-                          lang: wantAm ? 'am' : 'en',
-                          chunks: wantAm ? amLines : enLines,
-                          fallbackEnChunks: enLines,
-                          provider: 'Weddase Read-Aloud'
-                        });
-                      }}
-                    >
-                      <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        Read Aloud (
-                        {prefs.audioLang === 'am' &&
-                        activeWudase.content.am &&
-                        hasDeviceSpeechVoice('am')
-                          ? 'AM'
-                          : activeWudase.content.en
-                            ? 'EN'
-                            : 'AM'}
-                        )
-                      </span>
-                    </button>
-                  )}
+                  {(() => {
+                    const speech = pickLiturgicalSpeech(
+                      activeWudase.content.am,
+                      activeWudase.content.en,
+                      prefs.audioLang
+                    );
+                    if (!speech) return null;
+                    return (
+                      <button
+                        type="button"
+                        className="toolbar-btn is-active px-3.5 text-xs"
+                        onClick={() =>
+                          onPlayAudio({
+                            kind: 'tts',
+                            title: toReadableHeading(activeWudase.title.en ?? activeWudase.id),
+                            lang: speech.lang,
+                            chunks: speech.chunks,
+                            fallbackEnChunks: speech.fallbackEnChunks,
+                            provider: 'Weddase Read-Aloud'
+                          })
+                        }
+                      >
+                        <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Read Aloud ({speech.label})</span>
+                      </button>
+                    );
+                  })()}
                   {activeWudase.audioUrl && (
                     <button
                       type="button"
@@ -598,15 +644,25 @@ export function LiturgyHub({
                         onPlayAudio({
                           kind: 'direct',
                           url: activeWudase.audioUrl!,
-                          title: `${toReadableHeading(activeWudase.title.en ?? activeWudase.id)} (Mezmur / Begena)`,
+                          title: `${toReadableHeading(activeWudase.title.en ?? activeWudase.id)} (Zema / Chant)`,
                           lang: 'gez',
                           tier: activeWudase.audioTier ?? 'human',
-                          provider: 'tecleet/wudasemariam'
+                          provider: activeWudase.audioUrl!.includes('archive.org')
+                            ? 'Archive.org (4zemazehamus)'
+                            : activeWudase.audioUrl!.includes('ethiopianorthodox.org')
+                              ? 'ethiopianorthodox.org'
+                              : 'BIBLEVDAWIT Offline MP3'
                         })
                       }
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{activeWudase.id === 'daily' || !activeWudase.audioUrl.includes('mezmur') ? 'Play Begena' : 'Play Hymn'}</span>
+                      <span>
+                        {activeWudase.audioUrl.includes('begena')
+                          ? 'Play Begena'
+                          : activeWudase.audioUrl.includes('archive.org')
+                            ? 'Play Zema MP3'
+                            : 'Play Hymn MP3'}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -748,6 +804,33 @@ export function LiturgyHub({
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {(() => {
+                    const speech = pickLiturgicalSpeech(
+                      activeMisbak.am,
+                      activeMisbak.en,
+                      prefs.audioLang
+                    );
+                    if (!speech) return null;
+                    return (
+                      <button
+                        type="button"
+                        className="toolbar-btn is-active px-3.5 text-xs"
+                        onClick={() =>
+                          onPlayAudio({
+                            kind: 'tts',
+                            title: `Misbak — ${activeMisbak.ethiopianMonth} ${activeMisbak.ethiopianDay}`,
+                            lang: speech.lang,
+                            chunks: speech.chunks,
+                            fallbackEnChunks: speech.fallbackEnChunks,
+                            provider: 'Misbak Read-Aloud'
+                          })
+                        }
+                      >
+                        <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Read Aloud ({speech.label})</span>
+                      </button>
+                    );
+                  })()}
                   {activeMisbak.psalmRef && (
                     <button
                       type="button"
@@ -760,7 +843,7 @@ export function LiturgyHub({
                   {activeMisbak.audioUrl && !activeMisbak.needsTranscode && (
                     <button
                       type="button"
-                      className="toolbar-btn is-active px-3.5"
+                      className="toolbar-btn px-3.5"
                       onClick={() =>
                         onPlayAudio({
                           kind: 'direct',
@@ -789,14 +872,53 @@ export function LiturgyHub({
                   )}
                 </div>
               </div>
-              <blockquote
-                lang="gez"
-                className="w-full !max-w-none reading-surface script-gez rounded-xl bg-[var(--bg-surface)] p-4 border-s-4 border-[var(--accent-crimson)] space-y-1.5"
+              {renderMissingLangBanner(
+                misbakCols.missingRequestedLangs,
+                (['gez', 'am', 'en'] as const).filter((l) =>
+                  l === 'gez' ? activeMisbak.lines.length > 0 : Boolean(activeMisbak[l])
+                )
+              )}
+              <div
+                className="reading-surface verse-columns items-start"
+                data-cols={String(Math.min(3, Math.max(1, misbakCols.effectiveColumns.length)))}
               >
-                {activeMisbak.lines.map((line, i) => (
-                  <p key={i}>{wrapEthiopicPunct(line)}</p>
-                ))}
-              </blockquote>
+                {misbakCols.effectiveColumns.map((lang) => {
+                  if (lang === 'gez') {
+                    return (
+                      <blockquote
+                        key="gez"
+                        lang="gez"
+                        className="w-full !max-w-none script-gez rounded-xl bg-[var(--bg-surface)] p-4 border-s-4 border-[var(--accent-crimson)] space-y-1.5"
+                      >
+                        {misbakCols.effectiveColumns.length > 1 && (
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                            Ge&apos;ez (ግዕዝ)
+                          </p>
+                        )}
+                        {activeMisbak.lines.map((line, i) => (
+                          <p key={i}>{wrapEthiopicPunct(line)}</p>
+                        ))}
+                      </blockquote>
+                    );
+                  }
+                  const text = lang === 'am' ? activeMisbak.am : activeMisbak.en;
+                  if (!text) return null;
+                  return (
+                    <blockquote
+                      key={lang}
+                      lang={lang}
+                      className={`w-full !max-w-none ${lang === 'am' ? 'script-am' : 'script-en'} rounded-xl bg-[var(--bg-surface)] p-4 border-s-4 border-[var(--border-subtle)] space-y-1.5`}
+                    >
+                      {misbakCols.effectiveColumns.length > 1 && (
+                        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                          {lang === 'am' ? 'Amharic (አማርኛ)' : 'English (Psalm Match)'}
+                        </p>
+                      )}
+                      <p>{lang === 'am' ? wrapEthiopicPunct(text) : text}</p>
+                    </blockquote>
+                  );
+                })}
+              </div>
             </>
           ) : (
             <p className="text-sm text-[var(--text-secondary)]">Loading Misbak entry…</p>
@@ -817,10 +939,39 @@ export function LiturgyHub({
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5">
+              {(() => {
+                const speech = activeGitsawe
+                  ? pickLiturgicalSpeech(
+                      activeGitsawe.am || activeMisbak?.am,
+                      activeGitsawe.en || activeMisbak?.en,
+                      prefs.audioLang
+                    )
+                  : null;
+                if (!speech) return null;
+                return (
+                  <button
+                    type="button"
+                    className="toolbar-btn is-active text-xs px-3"
+                    onClick={() =>
+                      onPlayAudio({
+                        kind: 'tts',
+                        title: `Gitsawe — ${ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} ${selectedDay}`,
+                        lang: speech.lang,
+                        chunks: speech.chunks,
+                        fallbackEnChunks: speech.fallbackEnChunks,
+                        provider: 'Gitsawe Read-Aloud'
+                      })
+                    }
+                  >
+                    <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Read Aloud ({speech.label})</span>
+                  </button>
+                );
+              })()}
               {activeMisbak?.audioUrl && !activeMisbak.needsTranscode && (
                 <button
                   type="button"
-                  className="toolbar-btn is-active text-xs px-3"
+                  className="toolbar-btn text-xs px-3"
                   onClick={() =>
                     onPlayAudio({
                       kind: 'direct',
@@ -849,10 +1000,33 @@ export function LiturgyHub({
           </div>
           {activeGitsawe ? (
             <div className="space-y-3 reading-surface">
+              {renderMissingLangBanner(
+                gitsaweCols.missingRequestedLangs,
+                (['gez', 'am', 'en'] as const).filter((l) =>
+                  l === 'en' ? Boolean(activeGitsawe.en || activeMisbak?.en) : true
+                )
+              )}
               {activeGitsawe.commemoration && (
                 <p className="script-am font-semibold text-[var(--rubric-red)] !max-w-none" lang="am">
                   {wrapEthiopicPunct(activeGitsawe.commemoration)}
                 </p>
+              )}
+              {(activeGitsawe.en || activeMisbak?.am) && (
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-1.5 text-sm">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-crimson)]">
+                    Daily Misbak Summary ({activeMisbak?.psalmRef ?? 'Psalms'})
+                  </p>
+                  {activeMisbak?.am && (
+                    <p className="script-am !max-w-none" lang="am">
+                      {wrapEthiopicPunct(activeMisbak.am)}
+                    </p>
+                  )}
+                  {(activeGitsawe.en || activeMisbak?.en) && (
+                    <p className="script-en text-[var(--text-secondary)] !max-w-none" lang="en">
+                      {activeGitsawe.en ?? activeMisbak?.en}
+                    </p>
+                  )}
+                </div>
               )}
               {activeGitsawe.readings && (
                 <dl className="space-y-2.5">
@@ -895,34 +1069,31 @@ export function LiturgyHub({
                 Trilingual Synaxarium · Ge&apos;ez · Amharic · English
               </p>
             </div>
-            {activeSenkessar && (activeSenkessar.en || (activeSenkessar.am && hasDeviceSpeechVoice('am'))) && (
-              <button
-                type="button"
-                className="toolbar-btn is-active text-xs px-3.5"
-                onClick={() => {
-                  const enLines = activeSenkessar.en ? activeSenkessar.en.split('\n\n').filter(Boolean) : [];
-                  const amLines = activeSenkessar.am ? activeSenkessar.am.split('\n\n').filter(Boolean) : [];
-                  const wantAm =
-                    prefs.audioLang === 'am' &&
-                    amLines.length > 0 &&
-                    (hasDeviceSpeechVoice('am') || enLines.length === 0);
-                  onPlayAudio({
-                    kind: 'tts',
-                    title: `Senkessar — ${ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} ${selectedDay}`,
-                    lang: wantAm ? 'am' : 'en',
-                    chunks: wantAm ? amLines : enLines,
-                    fallbackEnChunks: enLines,
-                    provider: 'Synaxarium Read-Aloud'
-                  });
-                }}
-              >
-                <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  Listen (Read Aloud{' '}
-                  {prefs.audioLang === 'am' && activeSenkessar.am && hasDeviceSpeechVoice('am') ? 'AM' : 'EN'})
-                </span>
-              </button>
-            )}
+            {(() => {
+              const speech = activeSenkessar
+                ? pickLiturgicalSpeech(activeSenkessar.am, activeSenkessar.en, prefs.audioLang)
+                : null;
+              if (!speech) return null;
+              return (
+                <button
+                  type="button"
+                  className="toolbar-btn is-active text-xs px-3.5"
+                  onClick={() =>
+                    onPlayAudio({
+                      kind: 'tts',
+                      title: `Senkessar — ${ETHIOPIAN_MONTHS[selectedMonth - 1]?.en} ${selectedDay}`,
+                      lang: speech.lang,
+                      chunks: speech.chunks,
+                      fallbackEnChunks: speech.fallbackEnChunks,
+                      provider: 'Synaxarium Read-Aloud'
+                    })
+                  }
+                >
+                  <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Listen (Read Aloud {speech.label})</span>
+                </button>
+              );
+            })()}
           </div>
           {activeSenkessar ? (
             <>
@@ -1010,7 +1181,7 @@ export function LiturgyHub({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {activeSeatatHour.am && hasDeviceSpeechVoice('am') && (
+                  {activeSeatatHour.am && canSpeakLanguage('am') && (
                     <button
                       type="button"
                       className="toolbar-btn is-active text-xs px-3"
@@ -1025,7 +1196,9 @@ export function LiturgyHub({
                       }
                     >
                       <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Read Office Aloud (AM)</span>
+                      <span>
+                        Read Office Aloud ({hasDeviceSpeechVoice('am') ? 'AM' : 'AM Offline'})
+                      </span>
                     </button>
                   )}
                   <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-secondary)]">

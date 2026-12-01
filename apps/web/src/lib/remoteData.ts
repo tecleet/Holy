@@ -29,16 +29,20 @@ export function getRemoteDataBase(): string {
  */
 export async function fetchDataWithFallback(
   relativePath: string,
-  options?: RequestInit & { nativeFallback?: boolean }
+  options?: RequestInit & { nativeFallback?: boolean; cacheBustVersion?: string }
 ): Promise<Response> {
   const clean = relativePath.replace(/^\/+/, '');
   const isRootMedia = clean.startsWith('audio/') && !clean.endsWith('.json');
-  const assetPath =
+  const baseAssetPath =
     clean.startsWith('data/v1/') || isRootMedia ? `/${clean}` : `/data/v1/${clean}`;
 
-  const { nativeFallback, ...fetchInit } = options ?? {};
+  const { nativeFallback, cacheBustVersion, ...fetchInit } = options ?? {};
+  const assetPath =
+    cacheBustVersion && !isRootMedia
+      ? `${baseAssetPath}?v=${encodeURIComponent(cacheBustVersion)}`
+      : baseAssetPath;
   const shouldFallback = nativeFallback ?? isCapacitorNative();
-  const expectsJson = assetPath.endsWith('.json');
+  const expectsJson = baseAssetPath.endsWith('.json');
 
   try {
     const localRes = await fetch(assetPath, fetchInit);

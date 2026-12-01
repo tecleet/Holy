@@ -12,6 +12,7 @@
   "dependencies": {
     "@biblevdawit/core": "*",
     "@oddbird/popover-polyfill": "^0.7.3",
+    "espeak-ng": "^1.0.2",
     "firebase": "^12.6.0",
     "idb": "^8.0.4",
     "invokers-polyfill": "^1.0.5",

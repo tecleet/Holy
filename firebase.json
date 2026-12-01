@@ -98,12 +98,12 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "public, max-age=31536000, immutable"
+              "value": "public, max-age=300, must-revalidate"
             }
           ]
         },
         {
-          "source": "/@(assets|fonts)/**",
+          "source": "/@(assets|fonts|vendor)/**",
           "headers": [
             {
               "key": "Cache-Control",
@@ -112,7 +112,7 @@
           ]
         },
         {
-          "source": "/@(fonts|audio)/**",
+          "source": "/@(fonts|audio|vendor)/**",
           "headers": [
             {
               "key": "Cross-Origin-Resource-Policy",
@@ -224,12 +224,12 @@
           "headers": [
             {
               "key": "Cache-Control",
-              "value": "public, max-age=31536000, immutable"
+              "value": "public, max-age=300, must-revalidate"
             }
           ]
         },
         {
-          "source": "/@(assets|fonts)/**",
+          "source": "/@(assets|fonts|vendor)/**",
           "headers": [
             {
               "key": "Cache-Control",
@@ -238,7 +238,7 @@
           ]
         },
         {
-          "source": "/@(fonts|audio)/**",
+          "source": "/@(fonts|audio|vendor)/**",
           "headers": [
             {
               "key": "Cross-Origin-Resource-Policy",

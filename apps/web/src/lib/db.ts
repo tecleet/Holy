@@ -298,6 +298,15 @@ export async function putOfflinePack(pack: OfflinePackRecord): Promise<void> {
   await db.put('offline_packs', pack);
 }
 
+export async function clearOfflineJsonCache(): Promise<void> {
+  try {
+    const db = await getDb();
+    await db.clear('offline_json');
+  } catch {
+    // Ignore IDB clear errors
+  }
+}
+
 export async function clearOfflineStorage(): Promise<void> {
   const db = await getDb();
   await db.clear('offline_json');

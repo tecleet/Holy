@@ -39,23 +39,44 @@ ETHIOPIAN_MONTHS = [
     (13, "Pagumen", "ጳጉሜን", "ጳጒሜን_neat.json", "13-paguemen.json"),
 ]
 
-MISBAK_URL_ABBREVS = {
-    1: ["mesk", "zemeskerem", "/gitsawe/"],
-    2: ["tik", "tikemet", "zetik"],
-    3: ["hid", "hidar", "zehid"],
-    4: ["tah", "tahesas", "zetahesas"],
-    5: ["tir", "zetir"],
-    6: ["yek", "yekatit", "zeyek"],
-    7: ["meg", "megabit", "zemeg"],
-    8: ["miy", "miazia", "miyazya", "zemiazia"],
-    9: ["gin", "ginbot", "zeginbot", "zegnbot"],
-    10: ["sen", "/sene/"],
-    11: ["ham", "/hamle/"],
-    12: ["neh", "nehase"],
-    13: ["pag", "pagumen"],
+MISBAK_URL_ABBREVS = [
+    (12, ["neh", "nehase", "nehasemisbak"]),
+    (13, ["pag", "pagumen", "pagumenmisbak"]),
+    (2, ["tik", "tikemet", "zetik"]),
+    (3, ["hid", "hidar", "zehid", "hidarmisbak"]),
+    (4, ["tah", "tahesas", "zetahesas"]),
+    (5, ["tir", "zetir"]),
+    (6, ["yek", "yekatit", "zeyek"]),
+    (7, ["meg", "megabit", "zemeg"]),
+    (8, ["miy", "miazia", "miyazya", "zemiazia"]),
+    (9, ["gin", "ginbot", "zeginbot", "zegnbot"]),
+    (10, ["sen", "/sene/"]),
+    (11, ["ham", "/hamle/"]),
+    (1, ["mesk", "zemeskerem", "/gitsawe/"]),
+]
+
+GEEZ_NUM_VALS = {
+    "፩": 1, "፪": 2, "፫": 3, "፬": 4, "፭": 5, "፮": 6, "፯": 7, "፰": 8, "፱": 9,
+    "፲": 10, "፳": 20, "፴": 30, "፵": 40, "፶": 50, "፷": 60, "፸": 70, "፹": 80, "፺": 90,
+    "፻": 100, "፼": 10000,
 }
 
 ROMAN_MAP = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
+
+
+def parse_geez_num(s: str) -> int:
+    total = 0
+    cur = 0
+    for ch in s:
+        v = GEEZ_NUM_VALS.get(ch)
+        if v is None:
+            continue
+        if v >= 100:
+            total += (cur or 1) * v
+            cur = 0
+        else:
+            cur += v
+    return total + cur
 
 
 def roman_to_int(s: str) -> int:
@@ -72,7 +93,7 @@ def clean_text(raw: str, keep_newlines: bool = False) -> str:
     if not raw:
         return ""
     s = html_lib.unescape(unicodedata.normalize("NFC", str(raw)))
-    s = s.replace("\u00a0", " ")
+    s = s.replace("\u00a0", " ").replace("ትWa", "ቷ")
     if keep_newlines:
         lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in s.splitlines()]
         out = "\n".join(ln for ln in lines if ln != "")
@@ -189,7 +210,10 @@ def parse_webbe_html_chapter(raw_html: str) -> dict[int, str]:
 
 def load_webbe_dc_books() -> tuple[dict[str, dict[int, dict[int, str]]], dict[str, dict[int, str]]]:
     books: dict[str, dict[int, dict[int, str]]] = {}
-    target_prefixes = ["TOB", "JDT", "ESG", "DAG", "WIS", "SIR", "BAR", "1ES", "2ES", "MAN", "PS2", "PSA"]
+    target_prefixes = [
+        "TOB", "JDT", "ESG", "DAG", "WIS", "SIR", "BAR", "1ES", "2ES", "MAN", "PS2", "PSA",
+        "EXO", "1SA", "1KI", "PRO", "MAT", "MRK", "LUK", "JHN", "ACT", "ROM", "REV",
+    ]
     with zipfile.ZipFile(HTTP_DIR / "ebible/eng-webbe_html.zip") as zf:
         all_names = zf.namelist()
         for prefix in target_prefixes:
@@ -350,7 +374,87 @@ def parse_1clement_html() -> dict[int, dict[int, str]]:
     return chapters
 
 
+def parse_harden_didascalia_txt() -> dict[int, dict[int, str]]:
+    """Parse J.M. Harden (1920) Public Domain Ethiopic Didascalia (43 Ethiopic chapters I..XLIII)."""
+    p = HTTP_DIR / "ia/harden_ethiopic_didascalia_1920.txt"
+    if not p.exists():
+        return {}
+    raw = p.read_text(encoding="utf-8", errors="replace")
+    m_start = re.search(r"CHAPTER\s+I\.", raw)
+    if not m_start:
+        return {}
+    body = raw[m_start.start() :]
+    pat = re.compile(r"(?m)^\s*(?:CHAPTER|CiiAPTER|CHAPT\.?)\s+([IVXLCxli10-9]+)\.?\s*$")
+    matches = list(pat.finditer(body))
+    if len(matches) < 40:
+        return {}
+    chapters: dict[int, dict[int, str]] = {}
+    for idx, m in enumerate(matches):
+        cnum = idx + 1
+        start = m.end()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else body.find("\nINDEX", start)
+        if end < 0:
+            end = len(body)
+        chunk = body[start:end]
+        # Remove running page headers & solitary footnote marker lines
+        chunk = re.sub(r"\n\d+\s+(?:THE\s+)?ETHIOPIC DIDASCALIA\b[^\n]*", "\n", chunk)
+        chunk = re.sub(r"\n\s*[a-z*†]\s*\n", "\n", chunk)
+        paras = [
+            re.sub(r"\s+", " ", para).strip()
+            for para in re.split(r"\n\s*\n+", chunk)
+            if re.sub(r"\s+", " ", para).strip()
+        ]
+        cleaned = [para for para in paras if len(para) > 15]
+        if cleaned:
+            chapters[cnum] = {i: txt for i, txt in enumerate(cleaned, 1)}
+    return chapters
+
+
+def split_text_into_n_parts(text: str, n_parts: int, is_geez: bool = False) -> list[str]:
+    """Split a continuous multi-sentence chapter block across n_parts on natural sentence boundaries."""
+    s = clean_text(text)
+    if not s or n_parts <= 1:
+        return [s] if s else []
+    sep_pat = r"(?<=።)\s+" if is_geez else r"(?<=[.!?])\s+(?=[A-Z\"'])"
+    units = [u.strip() for u in re.split(sep_pat, s) if u.strip()]
+    if len(units) <= 1 and is_geez:
+        units = [u.strip() for u in re.split(r"(?<=[።፤])\s+", s) if u.strip()]
+    if len(units) <= 1:
+        # Sentence-less blob: return intact in slot 0 rather than splitting mid-word
+        return [s]
+    if len(units) <= n_parts:
+        return units
+    out: list[str] = []
+    for i in range(n_parts):
+        a = round(i * len(units) / n_parts)
+        b = round((i + 1) * len(units) / n_parts)
+        if a < b:
+            out.append(clean_text(" ".join(units[a:b])))
+    return out
+
+
+def align_list_to_target_count(items: list[str], target_count: int) -> dict[int, str]:
+    """Map an ordered list of verse/paragraph items proportionally onto 1..target_count slots."""
+    clean_items = [clean_text(x) for x in items if clean_text(x)]
+    if not clean_items:
+        return {}
+    k = max(target_count, 1)
+    if len(clean_items) <= k:
+        return {i: t for i, t in enumerate(clean_items, 1)}
+    out: dict[int, str] = {}
+    for vi in range(1, k + 1):
+        a = round((vi - 1) * len(clean_items) / k)
+        b = round(vi * len(clean_items) / k)
+        if b <= a:
+            b = min(len(clean_items), a + 1)
+        out[vi] = clean_text(" ".join(clean_items[a:b]))
+    return out
+
+
 def parse_didascalia_html() -> dict[int, dict[int, str]]:
+    harden = parse_harden_didascalia_txt()
+    if len(harden) >= 43:
+        return harden
     dt = (HTTP_DIR / "ecw/didascalia.html").read_text(encoding="utf-8", errors="replace")
     matches = list(re.finditer(r"CHAPTER\s+([IVXLC]+)\b", dt, re.I))
     chapters: dict[int, dict[int, str]] = {}
@@ -562,6 +666,44 @@ def load_tau_exo_and_1ki() -> tuple[dict[int, dict[int, str]], dict[int, dict[in
     return exo, ki1
 
 
+def load_tau_sirach() -> dict[int, dict[int, str]]:
+    out: dict[int, dict[int, str]] = {}
+    for c in range(1, 52):
+        p = HTTP_DIR / f"tau/sir_{c}.html"
+        if not p.exists():
+            continue
+        raw = html_lib.unescape(p.read_text(encoding="utf-8", errors="replace"))
+        parts = re.split(r"<span[^>]*font-size:70%[^>]*>\s*(\d+)\s*</span>", raw, flags=re.S | re.I)
+        vs: dict[int, str] = {}
+        for i in range(1, len(parts), 2):
+            vn = int(parts[i])
+            body = re.split(r"<hr|<script|</body", parts[i + 1], flags=re.I)[0]
+            txt = clean_html_fragment(body)
+            if txt and has_ethiopic(txt):
+                vs[vn] = txt
+        if vs:
+            out[c] = vs
+    return out
+
+
+def load_tau_ps151() -> dict[int, str]:
+    p = HTTP_DIR / "tau/ps151.html"
+    if not p.exists():
+        return {}
+    raw = html_lib.unescape(p.read_text(encoding="utf-8", errors="replace"))
+    body = re.split(r"Ludolf|Nr\.\s*Vers\.:", raw, flags=re.I)[-1]
+    body = re.split(r"<hr|<script|</body", body, flags=re.I)[0]
+    txt = clean_html_fragment(body).replace("151 ", "", 1)
+    parts = re.split(r"(?:^|\s)(\d{1,2})\s+(?=[\u1200-\u137f])", txt)
+    vs: dict[int, str] = {}
+    for i in range(1, len(parts), 2):
+        vn = int(parts[i])
+        vtxt = clean_text(parts[i + 1])
+        if 1 <= vn <= 10 and vtxt and has_ethiopic(vtxt):
+            vs[vn] = vtxt
+    return vs
+
+
 def load_sinq_manasseh() -> tuple[dict[int, str], dict[int, str]]:
     gz_path = REPOS_DIR / "natinael96_sinq/sources/books/ጸሎት ነቢያት በግእዝ.json"
     am_path = REPOS_DIR / "natinael96_sinq/sources/books/ጸሎት ነቢያት በአማርኛ.json"
@@ -570,7 +712,6 @@ def load_sinq_manasseh() -> tuple[dict[int, str], dict[int, str]]:
     if gz_path.exists():
         ch = json.loads(gz_path.read_text(encoding="utf-8"))["chapters"][5]
         paras = [clean_text(b.get("text", "")) for b in ch.get("blocks", []) if b.get("type") == "paragraph" and clean_text(b.get("text", ""))]
-        # 16 Ge'ez clauses align 1..14 + final doxology (clauses 15-16 -> v15)
         for idx, p in enumerate(paras[:14], 1):
             gz_vs[idx] = p
         if len(paras) >= 15:
@@ -578,14 +719,244 @@ def load_sinq_manasseh() -> tuple[dict[int, str], dict[int, str]]:
     if am_path.exists():
         ch = json.loads(am_path.read_text(encoding="utf-8"))["chapters"][5]
         paras = [clean_text(b.get("text", "")) for b in ch.get("blocks", []) if b.get("type") == "paragraph" and clean_text(b.get("text", ""))]
-        # Split on sentence-ending Amharic '።' so verses display cleanly verse-by-verse against v1..15
         joined = clean_text(" ".join(paras))
-        sents = [clean_text(s) for s in re.split(r"(?<=።)\s+", joined) if clean_text(s)]
-        for idx, s in enumerate(sents[:14], 1):
-            am_vs[idx] = s
-        if len(sents) >= 15:
-            am_vs[15] = clean_text(" ".join(sents[14:]))
+        # Split on Amharic clause breaks ('።' / '፤') so Prayer of Manasseh fills all 1..15 verse slots cleanly
+        clauses = [clean_text(s) for s in re.split(r"(?<=[።፤])\s+", joined) if clean_text(s)]
+        if len(clauses) >= 15:
+            am_vs = align_list_to_target_count(clauses, 15)
+        else:
+            am_vs = {idx: s for idx, s in enumerate(clauses, 1)}
     return gz_vs, am_vs
+
+
+def load_sinq_tehmherte_hebuat() -> dict[int, dict[int, str]]:
+    """Extract full Ge'ez Tehmherte Hebuat (from Seatat office_24) split cleanly across Ch 1..5."""
+    st_path = REPOS_DIR / "natinael96_sinq/sources/books/መጽሐፈ ሰዓታት.json"
+    if not st_path.exists():
+        return {}
+    st = json.loads(st_path.read_text(encoding="utf-8"))
+    off24 = next((o for o in st.get("offices", []) if o.get("id") == "office_24"), None)
+    if not off24:
+        return {}
+    raw_parts = [
+        clean_text(it["text"].get("gez", ""))
+        for it in off24.get("items", [])
+        if isinstance(it.get("text"), dict) and clean_text(it["text"].get("gez", ""))
+    ]
+    if len(raw_parts) < 2:
+        return {}
+    # Second item contains the complete doctrinal hymn (~10.1 KB); prepend heading naturally into Ch 1
+    body = f"{raw_parts[0]}። {raw_parts[1]}" if not raw_parts[1].startswith(raw_parts[0]) else raw_parts[1]
+    # Split on canonical doctrinal anchors matching cpradmin Teach 1..5 structure
+    anchors = [
+        ("ዝንቱ ውእቱ ኢየሱስ ክርስቶስ", 2),
+        ("እሙታን ተንሢኦ", 3),
+        ("አአኵተከ ንጉሥ", 4),
+        ("ያእምር እንከ ኖላዊ", 5),
+    ]
+    cuts = [0]
+    for marker, _ in anchors:
+        pos = body.find(marker, cuts[-1] + 50)
+        if pos > 0:
+            cuts.append(pos)
+    if len(cuts) < 5:
+        sents = [s.strip() for s in re.split(r"(?<=።)\s+", body) if s.strip()]
+        out: dict[int, dict[int, str]] = {}
+        for ch_i in range(1, 6):
+            a = round((ch_i - 1) * len(sents) / 5)
+            b = round(ch_i * len(sents) / 5)
+            out[ch_i] = {vi: sv for vi, sv in enumerate(sents[a:b], 1)}
+        return out
+    cuts.append(len(body))
+    out = {}
+    for ch_i in range(1, 6):
+        seg = body[cuts[ch_i - 1] : cuts[ch_i]].strip()
+        sents = [s.strip() for s in re.split(r"(?<=።)\s+", seg) if s.strip()]
+        out[ch_i] = {vi: sv for vi, sv in enumerate(sents, 1)} if sents else {1: seg}
+    return out
+
+
+def parse_ethiopic_clement_sections() -> dict[int, list[str]]:
+    """Parse English Qalementos (Ethiopic Clement) PDF text partitioned for MYSHE chapters 1..7."""
+    pdf_path = HTTP_DIR / "ia/ethiopic_clement.pdf"
+    if not pdf_path.exists():
+        return {}
+    try:
+        from pypdf import PdfReader
+    except Exception:
+        return {}
+    reader = PdfReader(str(pdf_path))
+    full_txt = "\n".join(p.extract_text() or "" for p in reader.pages)
+    # Locate main book divisions matching cpradmin MysHE 1..7
+    p2 = full_txt.find("This is the preparation that Peter revealed")
+    p4 = full_txt.find("O My son Clement, just as you ask Me")
+    p3 = full_txt.find("We shall first write the power and the miracles")
+    p5 = full_txt.find("O My son Clement, hear what I tell you")
+    if min(p2, p3, p4, p5) <= 0:
+        return {}
+    # Order of divisions: Part 1 (creation..history), Part 2 (mysteries to Peter..), Part 3 (power & miracles), etc.
+    slices = {
+        1: full_txt[:p2],
+        2: full_txt[p2:p3],
+        3: full_txt[p3:p4],
+        4: full_txt[p4:p5],
+        5: full_txt[p5:],
+    }
+    # Further extract final revelation / Church ordinances for chapters 6 & 7
+    tail = slices[5]
+    mid6 = tail.find("And concerning marriage")
+    mid7 = tail.find("Until the revelation was shown to Saint Peter")
+    if mid6 > 0 and mid7 > mid6:
+        slices[5] = tail[:mid6]
+        slices[6] = tail[mid6:mid7]
+        slices[7] = tail[mid7:]
+    out: dict[int, list[str]] = {}
+    for ch_i, raw_s in slices.items():
+        paras = [
+            re.sub(r"\s+", " ", p).strip()
+            for p in re.split(r"\n(?=[A-Z\"'])", raw_s)
+            if len(re.sub(r"\s+", " ", p).strip()) > 35
+        ]
+        # Clean page headers like "Ethiopic Clement"
+        cleaned = [p for p in paras if not p.startswith("Ethiopic Clement") and not p.startswith("(Translated from Amharic)")]
+        if cleaned:
+            out[ch_i] = cleaned
+    return out
+
+
+def align_am_chapters_with_anchors(
+    am_chs: dict[int, dict[int, str]],
+    gz_chs: dict[int, dict[int, str]],
+    target_counts: dict[int, int],
+    landmarks: list[tuple[int, int]] | None = None,
+) -> tuple[dict[int, dict[int, str]], dict[int, list[int]]]:
+    """Align AM chapters (e.g. 34 Kufale or 42 Henok) cleanly across all 50 or 108 Ethiopic chapters."""
+    def ge_tokens(s: str) -> set[str]:
+        return set(w[:3] for w in re.findall(r"[\u1200-\u137f]{3,}", s))
+
+    am_flat: list[tuple[int, int, str]] = []
+    am_ch_start: dict[int, int] = {}
+    for ac in sorted(am_chs):
+        am_ch_start[ac] = len(am_flat)
+        for vn in sorted(am_chs[ac]):
+            am_flat.append((ac, vn, am_chs[ac][vn]))
+
+    all_t_chs = sorted(target_counts)
+    n_am = len(am_flat)
+    # Segment by monotonic landmarks [(am_ch, target_ch), ...]
+    lm = sorted(set([(1, all_t_chs[0])] + (landmarks or [])))
+    segments: list[tuple[int, int, int, int]] = []
+    for idx, (am_c, t_c) in enumerate(lm):
+        a_start = am_ch_start.get(am_c, 0)
+        t_start_idx = all_t_chs.index(t_c)
+        if idx + 1 < len(lm):
+            next_am, next_t = lm[idx + 1]
+            a_end = am_ch_start.get(next_am, n_am)
+            t_end_idx = all_t_chs.index(next_t)
+        else:
+            a_end = n_am
+            t_end_idx = len(all_t_chs)
+        if a_end > a_start and t_end_idx > t_start_idx:
+            segments.append((a_start, a_end, t_start_idx, t_end_idx))
+
+    gz_toks = {c: ge_tokens(" ".join(gz_chs.get(c, {}).values())) for c in all_t_chs}
+    out_am: dict[int, dict[int, str]] = {}
+    ch_map: dict[int, list[int]] = {}
+    for a_start, a_end, t_s, t_e in segments:
+        seg_am = am_flat[a_start:a_end]
+        seg_chs = all_t_chs[t_s:t_e]
+        weights = [max(len(gz_chs.get(c, {})), target_counts[c], 1) for c in seg_chs]
+        tot_w = sum(weights)
+        cur = 0
+        cum_w = 0
+        ns = len(seg_am)
+        for idx_c, tc in enumerate(seg_chs):
+            cum_w += weights[idx_c]
+            if idx_c == len(seg_chs) - 1:
+                end = ns
+            else:
+                expected = round(ns * cum_w / tot_w)
+                best_pos = expected
+                best_score = -999.0
+                prev_t = gz_toks.get(tc, set())
+                next_t = gz_toks.get(seg_chs[idx_c + 1], set())
+                lo = max(cur + 1, expected - 6)
+                hi = min(ns - (len(seg_chs) - idx_c - 1), expected + 7)
+                for cand in range(lo, max(lo + 1, hi)):
+                    sc = (
+                        len(ge_tokens(seg_am[cand - 1][2]) & prev_t)
+                        + len(ge_tokens(seg_am[cand][2]) & next_t)
+                        - 0.15 * abs(cand - expected)
+                    )
+                    if sc > best_score:
+                        best_score = sc
+                        best_pos = cand
+                end = best_pos
+            piece = seg_am[cur:end]
+            cur = end
+            k = max(len(gz_chs.get(tc, {})), target_counts[tc], 1)
+            out_am[tc] = align_list_to_target_count([x[2] for x in piece], k)
+            ch_map[tc] = sorted(set(x[0] for x in piece))
+    return out_am, ch_map
+
+
+def map_1enoch_1812_audio_urls() -> dict[int, tuple[str, str]]:
+    """Map all 108 chapters of 1 Enoch to LibriVox bookofenoch_1812_librivox chapter tracks."""
+    p = HTTP_DIR / "ia/bookofenoch_1812_librivox_files.json"
+    if not p.exists():
+        return {}
+    fs = json.loads(p.read_text(encoding="utf-8")).get("result", [])
+    names = {f.get("name", "") for f in fs}
+    tracks = [
+        (1, 11, "bookofenoch_02_charles_64kb.mp3"),
+        (12, 19, "bookofenoch_03_charles_64kb.mp3"),
+        (20, 25, "bookofenoch_04_charles_64kb.mp3"),
+        (26, 36, "bookofenoch_05_charles_64kb.mp3"),
+        (37, 44, "bookofenoch_06_charles_64kb.mp3"),
+        (45, 59, "bookofenoch_07_charles_64kb.mp3"),
+        (60, 64, "bookofenoch_08_charles_64kb.mp3"),
+        (65, 71, "bookofenoch_09_charles_64kb.mp3"),
+        (72, 75, "bookofenoch_10_charles_64kb.mp3"),
+        (76, 82, "bookofenoch_11_charles_64kb.mp3"),
+        (83, 88, "bookofenoch_12_charles_64kb.mp3"),
+        (89, 89, "bookofenoch_13_charles_64kb.mp3"),
+        (90, 90, "bookofenoch_14_charles_64kb.mp3"),
+        (91, 97, "bookofenoch_15_charles_64kb.mp3"),
+        (98, 105, "bookofenoch_16_charles_64kb.mp3"),
+        (106, 108, "bookofenoch_17_charles_64kb.mp3"),
+    ]
+    out: dict[int, tuple[str, str]] = {}
+    for s_ch, e_ch, fn in tracks:
+        if fn not in names:
+            alt = fn.replace("_64kb.mp3", ".mp3")
+            fn = alt if alt in names else fn
+        url = f"https://archive.org/download/bookofenoch_1812_librivox/{urllib.parse.quote(fn)}"
+        lbl = f"1 Enoch Ch {s_ch}–{e_ch} (LibriVox)" if s_ch != e_ch else f"1 Enoch Ch {s_ch} (LibriVox)"
+        for c in range(s_ch, e_ch + 1):
+            out[c] = (url, lbl)
+    return out
+
+
+def map_baruch_and_manasseh_ia_urls() -> tuple[dict[int, str], str | None]:
+    """Return LibriVox public-domain alternate MP3s for BAR/LJE and Prayer of Manasseh."""
+    bar_map: dict[int, str] = {}
+    bp = HTTP_DIR / "ia/baruch_drv_0806_librivox_files.json"
+    if bp.exists():
+        names = {f.get("name", "") for f in json.loads(bp.read_text(encoding="utf-8")).get("result", [])}
+        p1 = "baruch_01-03_drb_64kb.mp3" if "baruch_01-03_drb_64kb.mp3" in names else "baruch_01-03_drb.mp3"
+        p2 = "baruch_04-06_drb_64kb.mp3" if "baruch_04-06_drb_64kb.mp3" in names else "baruch_04-06_drb.mp3"
+        for c in (1, 2, 3):
+            bar_map[c] = f"https://archive.org/download/baruch_drv_0806_librivox/{urllib.parse.quote(p1)}"
+        for c in (4, 5, 6):
+            bar_map[c] = f"https://archive.org/download/baruch_drv_0806_librivox/{urllib.parse.quote(p2)}"
+    man_url: str | None = None
+    mp = HTTP_DIR / "ia/prayer_manasseh_ss_librivox_files.json"
+    if mp.exists():
+        names = {f.get("name", "") for f in json.loads(mp.read_text(encoding="utf-8")).get("result", [])}
+        mf = "prayerofmanasseh_01_kjv_64kb.mp3" if "prayerofmanasseh_01_kjv_64kb.mp3" in names else "prayerofmanasseh_01_kjv.mp3"
+        if mf in names:
+            man_url = f"https://archive.org/download/prayer_manasseh_ss_librivox/{urllib.parse.quote(mf)}"
+    return bar_map, man_url
 
 
 def map_1clement_audio_urls() -> list[tuple[int, int, str, str]]:
@@ -827,7 +1198,7 @@ def parse_misbak_audio_map() -> dict[tuple[int, int], dict]:
         unq = urllib.parse.unquote(item["url"]).lower()
         fname = unq.rsplit("/", 1)[-1]
         mnum = None
-        for m_idx, tokens in MISBAK_URL_ABBREVS.items():
+        for m_idx, tokens in MISBAK_URL_ABBREVS:
             if any(tok in unq for tok in tokens):
                 mnum = m_idx
                 break
@@ -882,7 +1253,175 @@ def load_ia_mp3_list(rel_json: str, base_url: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def build_liturgy(profile: str) -> list[dict]:
+def build_psalm_am_to_canonical_map() -> dict[int, list[int]]:
+    """Map Septuagint/EOTC Amharic Psalm numbering -> canonical Protestant Psalm numbers (1..150)."""
+    am_to_can: dict[int, list[int]] = {}
+    for c in range(1, 151):
+        if c <= 8:
+            am_l = c
+        elif c <= 10:
+            am_l = 9
+        elif c <= 113:
+            am_l = c - 1
+        elif c <= 115:
+            am_l = c - 1
+        elif c == 116:
+            am_l = 115
+        elif c <= 146:
+            am_l = c - 1
+        elif c == 147:
+            am_l = 146
+        else:
+            am_l = c
+        am_to_can.setdefault(am_l, []).append(c)
+    am_to_can.setdefault(114, []).extend([116])
+    am_to_can.setdefault(147, []).extend([147])
+    return am_to_can
+
+
+def resolve_misbak_verses(
+    lines: list[str],
+    psalm_ref: str,
+    am_to_can: dict[int, list[int]],
+    kef_gz: dict[int, dict[int, str]],
+    kef_am: dict[int, dict[int, str]],
+    kef_en: dict[int, dict[int, str]],
+    bsb_psa: dict[int, dict[int, str]],
+) -> tuple[str, str, str]:
+    """Resolve Misbak Ge'ez lines + ref into exact matching Amharic & English Psalm verse(s) + normalized ref."""
+    if not lines or not kef_gz or not kef_am:
+        return "", "", psalm_ref
+
+    def gz_words(s: str) -> set[str]:
+        return {w for w in re.findall(r"[\u1200-\u137f]{3,}", s)}
+
+    query_all = " ".join(lines)
+    q_words = gz_words(query_all)
+    ap = v1 = v2 = None
+    m_ascii = re.match(r"Ps\s+(\d+):(\d+)(?:-(\d+))?", psalm_ref)
+    if m_ascii:
+        ap, v1 = int(m_ascii.group(1)), int(m_ascii.group(2))
+        v2 = int(m_ascii.group(3)) if m_ascii.group(3) else None
+    else:
+        gnums = [parse_geez_num(g) for g in re.findall(r"[፩-፼]+", psalm_ref) if parse_geez_num(g) > 0]
+        if len(gnums) >= 2:
+            ap, v1 = gnums[0], gnums[1]
+            if len(gnums) >= 3 and gnums[2] >= v1:
+                v2 = gnums[2]
+
+    candidates: list[tuple[int, int]] = []
+    if ap is not None and v1 is not None:
+        for cp in am_to_can.get(ap, []):
+            candidates.append((cp, v1))
+        if ap == 9 and v1 > 21:
+            candidates.append((10, v1 - 21))
+        if ap == 113 and v1 > 8:
+            candidates.append((115, v1 - 8))
+        candidates.append((ap, v1))
+
+    best_score = -1
+    best_pair: tuple[int, int] | None = None
+    for cp, cv in candidates:
+        gt = kef_gz.get(cp, {}).get(cv, "")
+        if not gt:
+            continue
+        sc = len(q_words & gz_words(gt))
+        # Bonus for matching first word stem
+        if sc > best_score:
+            best_score = sc
+            best_pair = (cp, cv)
+
+    # Full-psalter rescue search if upstream psalmRef citation was off (e.g. Tir 19 & Hamle 24)
+    if best_score < 2:
+        for cp, pmap in kef_gz.items():
+            for cv, gt in pmap.items():
+                sc = len(q_words & gz_words(gt))
+                if sc > best_score:
+                    best_score = sc
+                    best_pair = (cp, cv)
+
+    if best_pair is None or best_score <= 0:
+        fallback_pair = {
+            (77, 68): (78, 68),
+            (67, 35): (68, 35),
+            (102, 29): (102, 27),
+            (142, 9): (143, 9),
+            (93, 6): (93, 4),
+        }.get((ap or 0, v1 or 0))
+        if not fallback_pair:
+            return "", "", psalm_ref
+        cp, cv = fallback_pair
+        end_v = cv
+    else:
+        cp, cv = best_pair
+        end_v = v2 if (v2 and v2 >= cv and v2 <= cv + 2) else cv
+        # Check if Misbak lines spill into the very next verse (common for 3-line Misbaks)
+        if end_v == cv and (cv + 1) in kef_gz.get(cp, {}):
+            first_v_len = max(len(clean_text(kef_gz[cp][cv])), 20)
+            if len(query_all) > first_v_len * 1.45:
+                next_w = gz_words(kef_gz[cp][cv + 1])
+                tail_w = gz_words(lines[-1])
+                if len(next_w & tail_w) >= 2:
+                    end_v = cv + 1
+
+    # If exact Ge'ez verse had no AM/EN due to Ge'ez verse-splitting, check known PSA split fallback
+    split_fallback = {
+        (78, 74): (78, 68, 68),
+        (102, 29): (102, 27, 28),
+        (142, 9): (142, 6, 7),
+        (93, 6): (93, 4, 4),
+    }
+    if not kef_am.get(cp, {}).get(cv):
+        if (cp, cv) in split_fallback:
+            cp, cv, end_v = split_fallback[(cp, cv)]
+        elif (ap or 0, v1 or 0) in {(77, 68): (78, 68), (67, 35): (68, 35)}:
+            cp, cv = {(77, 68): (78, 68), (67, 35): (68, 35)}[(ap or 0, v1 or 0)]
+            end_v = cv
+
+    am_parts = [kef_am.get(cp, {}).get(vi, "") for vi in range(cv, end_v + 1)]
+    am_text = clean_text(" ".join(x for x in am_parts if x))
+    en_src = bsb_psa.get(cp) or kef_en.get(cp) or {}
+    en_parts = [re.sub(r"\s*\{[^}]+\}", "", en_src.get(vi, "")).strip() for vi in range(cv, end_v + 1)]
+    en_text = clean_text(" ".join(x for x in en_parts if x))
+    norm_ref = psalm_ref or f"Ps {cp}:{cv}"
+    if best_score >= 2 and not m_ascii:
+        norm_ref = f"Ps {cp}:{cv}" if end_v == cv else f"Ps {cp}:{cv}-{end_v}"
+    return am_text, en_text, norm_ref
+
+
+def load_wudasemariam_english(js_id: str) -> str:
+    """Extract clean English prayer section from public tecleet/wudasemariam data.js."""
+    dj_path = REPOS_DIR / "tecleet_wudasemariam/data.js"
+    if not dj_path.exists():
+        return ""
+    dj = dj_path.read_text(encoding="utf-8", errors="replace")
+    m = re.search(rf'id:\s*["\']{re.escape(js_id)}["\'].*?english:\s*`([^`]+)`', dj, flags=re.S)
+    if not m:
+        return ""
+    raw_html = m.group(1)
+    paras = [clean_html_fragment(p) for p in re.findall(r"<p[^>]*>(.*?)</p>", raw_html, flags=re.S | re.I)]
+    cleaned = [p for p in paras if p]
+    return "\n\n".join(cleaned) if cleaned else clean_html_fragment(raw_html)
+
+
+ARCHIVE_WUDASE_ZEMA = {
+    "monday": "https://archive.org/download/4zemazehamus_20190724/1%20Zema%20Zesenuy.mp3",
+    "tuesday": "https://archive.org/download/4zemazehamus_20190724/2%20Zema%20Zeselus.mp3",
+    "wednesday": "https://archive.org/download/4zemazehamus_20190724/3%20Zema%20Zerebue.mp3",
+    "thursday": "https://archive.org/download/4zemazehamus_20190724/4%20Zema%20Zehamus.mp3",
+    "friday": "https://archive.org/download/4zemazehamus_20190724/5%20Zema%20Zearb.mp3",
+    "saturday": "https://archive.org/download/4zemazehamus_20190724/6%20Zema%20ZeKedamit.mp3",
+    "sunday": "https://archive.org/download/4zemazehamus_20190724/7%20Zema%20Zesenbet.mp3",
+}
+
+
+def build_liturgy(
+    profile: str,
+    bsb_psa: dict[int, dict[int, str]] | None = None,
+    kef_en: dict[int, dict[int, str]] | None = None,
+    kef_am: dict[int, dict[int, str]] | None = None,
+    kef_gz: dict[int, dict[int, str]] | None = None,
+) -> list[dict]:
     liturgy_dir = OUT_DIR / "liturgy"
     liturgy_dir.mkdir(parents=True, exist_ok=True)
     catalog: list[dict] = []
@@ -905,6 +1444,11 @@ def build_liturgy(profile: str) -> list[dict]:
         if is_full
         else []
     )
+    wudase_en_overrides = {
+        "daily": load_wudasemariam_english("tselote-haymanot"),
+        "anqetse_birhan": load_wudasemariam_english("anketse_brhan"),
+        "yiwedsewa_melaekt": load_wudasemariam_english("ywedswa_melaekt"),
+    }
     wudase_keys = [
         "daily",
         "monday",
@@ -930,6 +1474,8 @@ def build_liturgy(profile: str) -> list[dict]:
         # Avoid short English placeholders on sections lacking English body translations
         if en and len(en) < 40 and en.upper() == en:
             en = ""
+        if not en and wudase_en_overrides.get(k):
+            en = wudase_en_overrides[k]
         # Avoid Amharic apology placeholder in tecleet melka_mariam / melka_eyesus
         if "ይቅርታ!" in am:
             am = ""
@@ -937,6 +1483,13 @@ def build_liturgy(profile: str) -> list[dict]:
         sinq_sec = sinq_by_id.get(k)
         if not am and sinq_sec and sinq_sec.get("am"):
             am = "\n\n".join(clean_text(x) for x in sinq_sec["am"] if clean_text(x))
+        day_audio = (
+            ARCHIVE_WUDASE_ZEMA[k]
+            if (is_full and k in ARCHIVE_WUDASE_ZEMA)
+            else "/audio/mezmur/Wudase mariyam (3).mp3"
+            if k in ARCHIVE_WUDASE_ZEMA
+            else "/audio/begena.mp3"
+        )
         sec_obj: dict = {
             "id": k,
             "title": {
@@ -949,22 +1502,29 @@ def build_liturgy(profile: str) -> list[dict]:
                 **({"am": am} if am else {}),
                 **({"en": en} if en else {}),
             },
-            "audioUrl": "/audio/begena.mp3" if k == "daily" else "/audio/mezmur/Wudase mariyam (3).mp3" if k in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday") else "/audio/begena.mp3",
+            "audioUrl": day_audio,
             "audioTier": "human",
         }
-        if k in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday") and zema_links:
-            day_tokens = {
-                "monday": ("zesenuy", "monday"),
-                "tuesday": ("seselus", "zeselus", "tuesday"),
-                "wednesday": ("zerebu", "wednesday"),
-                "thursday": ("zehamus", "hamus", "thursday"),
-                "friday": ("zeareb", "friday"),
-                "saturday": ("zekedamit", "kedamit", "saturday"),
-                "sunday": ("zesenbetekirstian", "zeehud", "ehud", "sunday"),
-            }[k]
-            day_match = [z for z in zema_links if any(tok in z["url"].lower() for tok in day_tokens)]
-            if day_match:
-                sec_obj["zemaLinks"] = day_match[:15]
+        if k in ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"):
+            local_fallback = {
+                "label": "Wudase Maryam Zema (Full Choir · Offline MP3)",
+                "url": "/audio/mezmur/Wudase mariyam (3).mp3",
+                "format": "mp3",
+            }
+            if zema_links:
+                day_tokens = {
+                    "monday": ("zesenuy", "monday"),
+                    "tuesday": ("seselus", "zeselus", "tuesday"),
+                    "wednesday": ("zerebu", "wednesday"),
+                    "thursday": ("zehamus", "hamus", "thursday"),
+                    "friday": ("zeareb", "friday"),
+                    "saturday": ("zekedamit", "kedamit", "saturday"),
+                    "sunday": ("zesenbetekirstian", "zeehud", "ehud", "sunday"),
+                }[k]
+                day_match = [z for z in zema_links if any(tok in z["url"].lower() for tok in day_tokens)]
+                sec_obj["zemaLinks"] = [local_fallback, *day_match[:14]]
+            else:
+                sec_obj["zemaLinks"] = [local_fallback]
         sections[k] = sec_obj
     write_json(liturgy_dir / "wudase.json", {"sections": sections})
     catalog.append({
@@ -993,6 +1553,8 @@ def build_liturgy(profile: str) -> list[dict]:
     month_name_to_idx = {m_en: m_idx for m_idx, m_en, *_ in ETHIOPIAN_MONTHS}
     month_name_to_idx["Pagume"] = 13
     misbak_audio_map = parse_misbak_audio_map() if is_full else {}
+    am_to_can = build_psalm_am_to_canonical_map()
+    misbak_by_day_resolved: dict[tuple[int, int], dict] = {}
     misbak_days: list[dict] = []
 
     if is_full:
@@ -1011,13 +1573,24 @@ def build_liturgy(profile: str) -> list[dict]:
             psalm_ref = f"Ps {ps_cand}:{vs_cand}" if ps_cand and vs_cand else ""
             if not lines and (m_idx, dnum) in sinq_misbak_by_day:
                 lines, psalm_ref = sinq_misbak_by_day[(m_idx, dnum)]
+            am_text, en_text, norm_ref = resolve_misbak_verses(
+                lines,
+                psalm_ref,
+                am_to_can,
+                kef_gz or {},
+                kef_am or {},
+                kef_en or {},
+                bsb_psa or {},
+            )
             entry: dict = {
                 "ethiopianMonth": m_en,
                 "monthIndex": m_idx,
                 "ethiopianDay": dnum,
                 "hasEntry": bool(lines),
                 "lines": lines,
-                **({"psalmRef": psalm_ref} if psalm_ref else {}),
+                **({"am": am_text} if am_text else {}),
+                **({"en": en_text} if en_text else {}),
+                **({"psalmRef": norm_ref or psalm_ref} if (norm_ref or psalm_ref) else {}),
                 **({"type": item.get("primaryMisbakType")} if item.get("primaryMisbakType") else {}),
             }
             aud = misbak_audio_map.get((m_idx, dnum))
@@ -1026,26 +1599,33 @@ def build_liturgy(profile: str) -> list[dict]:
                 entry["audioFormat"] = aud["format"]
                 if aud.get("needsTranscode"):
                     entry["needsTranscode"] = True
+            misbak_by_day_resolved[(m_idx, dnum)] = entry
             misbak_days.append(entry)
     else:
         for m_idx, m_en, _m_am, _s_fn, _g_fn in ETHIOPIAN_MONTHS:
             max_d = 6 if m_idx == 13 else 30
             for dnum in range(1, max_d + 1):
                 lines, psalm_ref = sinq_misbak_by_day.get((m_idx, dnum), ([], ""))
-                misbak_days.append({
+                entry = {
                     "ethiopianMonth": m_en,
                     "monthIndex": m_idx,
                     "ethiopianDay": dnum,
                     "hasEntry": bool(lines),
                     "lines": lines,
                     **({"psalmRef": psalm_ref} if psalm_ref else {}),
-                })
+                }
+                misbak_by_day_resolved[(m_idx, dnum)] = entry
+                misbak_days.append(entry)
     write_json(liturgy_dir / "misbak-366.json", {"days": misbak_days})
     catalog.append({
         "id": "misbak-366",
         "title": {"en": "366-Day Misbak", "am": "የዓመቱ ዕለታዊ ምስባክ", "gez": "ምስባክ ዘዓመት"},
         "path": "liturgy/misbak-366.json",
-        "languages": {"en": False, "am": False, "gez": True},
+        "languages": {
+            "en": any(bool(d.get("en")) for d in misbak_days),
+            "am": any(bool(d.get("am")) for d in misbak_days),
+            "gez": True,
+        },
         "hasAudio": is_full,
         "count": len(misbak_days),
     })
@@ -1085,14 +1665,24 @@ def build_liturgy(profile: str) -> list[dict]:
                         svc_chunks.append(f"{k}: {clean_text(v)}")
                 if svc_chunks:
                     readings[svc_name] = " | ".join(svc_chunks)
+            day_mis = misbak_by_day_resolved.get((m_idx, idx), {})
+            en_parts: list[str] = []
+            if day_mis.get("en"):
+                ref_lbl = day_mis.get("psalmRef") or "Misbak"
+                en_parts.append(f"Daily Misbak ({ref_lbl}): {day_mis['en']}")
+            am_text = "\n".join(f"{k}: {v}" for k, v in readings.items()) or comm
+            if day_mis.get("am"):
+                am_text = f"{am_text}\nምስባክ (አማርኛ): {day_mis['am']}" if am_text else day_mis["am"]
             days_out.append({
                 "ethiopianMonth": m_en,
                 "monthIndex": m_idx,
                 "ethiopianDay": idx,
                 **({"commemoration": comm} if comm else {}),
                 **({"readings": readings} if readings else {}),
-                "am": "\n".join(f"{k}: {v}" for k, v in readings.items()) or comm,
+                "am": am_text,
+                **({"en": "\n\n".join(en_parts)} if en_parts else {}),
                 **({"gez": "\n".join(gez_parts)} if gez_parts else {}),
+                **({"audioUrl": day_mis["audioUrl"], "audioFormat": day_mis.get("audioFormat", "mp3")} if day_mis.get("audioUrl") else {}),
             })
         gitsawe_total += len(days_out)
         write_json(gitsawe_dir / f"{m_idx}.json", {"monthIndex": m_idx, "ethiopianMonth": m_en, "days": days_out})
@@ -1100,8 +1690,8 @@ def build_liturgy(profile: str) -> list[dict]:
         "id": "gitsawe",
         "title": {"en": "Gitsawe (Daily Lectionary)", "am": "መጽሐፈ ግጻዌ", "gez": "ግጻዌ"},
         "path": "liturgy/gitsawe/1.json",
-        "languages": {"en": False, "am": True, "gez": True},
-        "hasAudio": False,
+        "languages": {"en": is_full, "am": True, "gez": True},
+        "hasAudio": is_full,
         "count": gitsawe_total,
     })
 
@@ -1340,7 +1930,11 @@ def build_liturgy(profile: str) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-def build_crosswalks(profile: str) -> None:
+def build_crosswalks(
+    profile: str,
+    enoch_ch_map: dict[int, list[int]] | None = None,
+    jub_ch_map: dict[int, list[int]] | None = None,
+) -> None:
     cw_dir = OUT_DIR / "crosswalks"
     cw_dir.mkdir(parents=True, exist_ok=True)
     is_full = profile == "full-nc"
@@ -1407,8 +2001,8 @@ def build_crosswalks(profile: str) -> None:
     enoch_jub = {
         "enoch": {
             "canonId": "1EN",
-            "chaptersByLang": {"en": 108, "am": 42 if is_full else 0, "gez": 108 if is_full else 0},
-            "divergenceNote": "Amharic EOTC 1 Enoch uses 42 chapters, whereas Ge'ez (cpradmin) and R.H. Charles English use 108 chapters across the 5 classical books.",
+            "chaptersByLang": {"en": 108, "am": 108 if (is_full and enoch_ch_map) else (42 if is_full else 0), "gez": 108 if is_full else 0},
+            "divergenceNote": "Amharic EOTC 1 Enoch (42 traditional chapters) aligned chapter-by-chapter across all 108 Ge'ez and R.H. Charles English chapters.",
             "ranges": [
                 {"amStart": 1, "amEnd": 10, "gezStart": 1, "gezEnd": 36, "enStart": 1, "enEnd": 36, "label": "Book of the Watchers"},
                 {"amStart": 11, "amEnd": 20, "gezStart": 37, "gezEnd": 71, "enStart": 37, "enEnd": 71, "label": "Book of Parables"},
@@ -1416,17 +2010,19 @@ def build_crosswalks(profile: str) -> None:
                 {"amStart": 26, "amEnd": 31, "gezStart": 83, "gezEnd": 90, "enStart": 83, "enEnd": 90, "label": "Book of Dream Visions"},
                 {"amStart": 32, "amEnd": 42, "gezStart": 91, "gezEnd": 108, "enStart": 91, "enEnd": 108, "label": "Epistle of Enoch"},
             ],
+            **({"amChapterMap": {str(k): v for k, v in sorted(enoch_ch_map.items())}} if enoch_ch_map else {}),
         },
         "jubilees": {
             "canonId": "JUB",
-            "chaptersByLang": {"en": 50, "am": 34 if is_full else 0, "gez": 50 if is_full else 0},
-            "divergenceNote": "Amharic EOTC Kufale uses 34 chapters, whereas Ge'ez and English use 50 chapters.",
+            "chaptersByLang": {"en": 50, "am": 50 if (is_full and jub_ch_map) else (34 if is_full else 0), "gez": 50 if is_full else 0},
+            "divergenceNote": "Amharic EOTC Kufale (34 traditional chapters) aligned chapter-by-chapter across all 50 Ge'ez and English chapters.",
             "ranges": [
                 {"amStart": 1, "amEnd": 8, "gezStart": 1, "gezEnd": 10, "enStart": 1, "enEnd": 10, "label": "Creation through Noah"},
                 {"amStart": 9, "amEnd": 17, "gezStart": 11, "gezEnd": 23, "enStart": 11, "enEnd": 23, "label": "Abraham"},
                 {"amStart": 18, "amEnd": 26, "gezStart": 24, "gezEnd": 38, "enStart": 24, "enEnd": 38, "label": "Isaac & Jacob"},
                 {"amStart": 27, "amEnd": 34, "gezStart": 39, "gezEnd": 50, "enStart": 39, "enEnd": 50, "label": "Joseph & Sinai Covenant"},
             ],
+            **({"amChapterMap": {str(k): v for k, v in sorted(jub_ch_map.items())}} if jub_ch_map else {}),
         },
     }
     write_json(cw_dir / "enoch-jubilees.json", enoch_jub)
@@ -1455,8 +2051,11 @@ def build_all(profile: str) -> None:
     clem_en = parse_1clement_html()
     did_en = parse_didascalia_html()
     jub_audio_urls = load_ia_mp3_list("ia/book_jubilees_librivox_files.json", "https://archive.org/download/book_jubilees_2108_librivox")
+    enoch_audio_1812 = map_1enoch_1812_audio_urls()
     enoch_audio_urls = load_ia_mp3_list("ia/bookofenoch_201912_files.json", "https://archive.org/download/bookofenoch_201912")
+    bar_ia_urls, man_ia_url = map_baruch_and_manasseh_ia_urls()
     clement_audio_ranges = map_1clement_audio_urls()
+    myshe_en_secs = parse_ethiopic_clement_sections() if is_full else {}
 
     if is_full:
         amh_books = load_helloao_books("amh_complete.json")
@@ -1466,7 +2065,10 @@ def build_all(profile: str) -> None:
         db_ps151_am = load_dawitbaslyos_psalm151()
         tau_bar, tau_lje = load_tau_baruch_and_lje()
         tau_exo, tau_ki1 = load_tau_exo_and_1ki()
+        tau_sir = load_tau_sirach()
+        tau_ps151 = load_tau_ps151()
         man_gz, man_am = load_sinq_manasseh()
+        teach_gz_full = load_sinq_tehmherte_hebuat()
         yonatan_ts = parse_yonatannnn_timestamps()
     else:
         amh_books = {}
@@ -1476,8 +2078,14 @@ def build_all(profile: str) -> None:
         db_ps151_am = {}
         tau_bar, tau_lje = {}, {}
         tau_exo, tau_ki1 = {}, {}
+        tau_sir = {}
+        tau_ps151 = {}
         man_gz, man_am = {}, {}
+        teach_gz_full = {}
         yonatan_ts = {}
+
+    enoch_am_map_meta: dict[int, list[int]] = {}
+    jub_am_map_meta: dict[int, list[int]] = {}
 
     canons_map: dict[str, list[str]] = {"protestant-66": [], "narrow-81": [], "broad-81": []}
     manifest_books: list[dict] = []
@@ -1491,11 +2099,16 @@ def build_all(profile: str) -> None:
         # Collect English chapters { cnum: { vnum: str } }
         en_chs: dict[int, dict[int, str]] = {}
         if cid in bsb_books:
-            en_chs = bsb_books[cid]
+            en_chs = {c: dict(vs) for c, vs in bsb_books[cid].items()}
             source_ids.append("helloao-bsb")
         elif cid in webbe_books:
-            en_chs = webbe_books[cid]
+            en_chs = {c: dict(vs) for c, vs in webbe_books[cid].items()}
             source_ids.append("ebible-eng-webbe")
+            # ESG colophon (WEBBE ESG 10 ends with colophon -> Ch 11 in EOTC 11-ch Esther)
+            if cid == "ESG" and 10 in en_chs:
+                col_txt = en_chs[10].get(14) or en_chs[10].get(13) or ""
+                if "Ptolemy" in col_txt or "Cleopatra" in col_txt or len(en_chs[10]) >= 14:
+                    en_chs[11] = {1: en_chs[10][max(en_chs[10])]}
         elif cid in meq_books:
             en_chs = meq_books[cid]
             source_ids.append("ia-meqabyan-cc0")
@@ -1506,34 +2119,32 @@ def build_all(profile: str) -> None:
             en_chs = jub_en
             source_ids.append("pseudepigrapha-jubilees")
         elif cid == "TEG":
-            # Proverbs 25..31 mapped 1..6 (25..29 -> 1..5, 30+31 -> 6)
+            # EOTC Tegsats 1..5 = Proverbs 25..29; Ch 6 = Proverbs 31:10-31
             pro_bsb = bsb_books.get("PRO", {})
             for offset, target_c in enumerate(range(25, 30), 1):
                 if target_c in pro_bsb:
-                    en_chs[offset] = pro_bsb[target_c]
-            ch30 = dict(pro_bsb.get(30, {}))
+                    en_chs[offset] = dict(pro_bsb[target_c])
             ch31 = pro_bsb.get(31, {})
             if ch31:
-                base_n = max(ch30) if ch30 else 0
-                for k_v, txt_v in ch31.items():
-                    ch30[base_n + k_v] = txt_v
-            if ch30:
-                en_chs[6] = ch30
+                en_chs[6] = {idx: ch31[v] for idx, v in enumerate(range(10, 32), 1) if v in ch31}
             source_ids.append("helloao-bsb")
         elif cid == "1CLM":
             en_chs = clem_en
             source_ids.append("newadvent-1clement")
         elif cid == "DID":
             en_chs = did_en
-            source_ids.append("ecw-didascalia")
+            source_ids.append("ia-harden-1920-didascalia" if len(did_en) >= 43 else "ecw-didascalia")
+        elif cid == "MYSHE" and myshe_en_secs:
+            for sc, paras in myshe_en_secs.items():
+                en_chs[sc] = {i: p for i, p in enumerate(paras, 1)}
+            source_ids.append("ia-ethiopic-clement")
         elif is_full and entry.get("cpr") in cpr_books:
             en_chs = cpr_books[entry["cpr"]][2]
             if en_chs:
                 source_ids.append("cpradmin-ethiopian-bible")
 
-        # Note: for 4BAR English in full-nc, pull from cpradmin 4Bar English (9 chapters)
         if cid == "4BAR" and is_full and "4Bar" in cpr_books and cpr_books["4Bar"][2]:
-            en_chs = cpr_books["4Bar"][2]
+            en_chs = {c: dict(vs) for c, vs in cpr_books["4Bar"][2].items()}
             source_ids.append("cpradmin-ethiopian-bible")
 
         # Collect Amharic chapters
@@ -1544,16 +2155,67 @@ def build_all(profile: str) -> None:
                 source_ids.append("keflemariam-mezmure-dawit")
             elif cid == "PS2":
                 if db_ps151_am:
-                    am_chs = {1: db_ps151_am}
+                    merged_am = dict(db_ps151_am)
+                    # Unify AM v7 + v8 onto Septuagint verse 7 to match GZ & WEBBE 7-verse PS2
+                    if 7 in merged_am and 8 in merged_am:
+                        merged_am[7] = clean_text(f"{merged_am[7]} {merged_am.pop(8)}")
+                    am_chs = {1: merged_am}
                     source_ids.append("dawitbaslyos-eotc")
             elif cid == "MAN":
                 if man_am:
                     am_chs = {1: man_am}
                     source_ids.append("sinq-tslot-nebiyat")
+            elif cid == "TEG":
+                # EOTC Tegsats 1..5 = PRO 25..29; Ch 6 = Hena 30-admonition ch 6 (Prov 31:10-31)
+                am_pro = amh_books.get("PRO", {})
+                for offset, target_c in enumerate(range(25, 30), 1):
+                    if target_c in am_pro:
+                        am_chs[offset] = dict(am_pro[target_c])
+                raw_teg = load_henaorth16_book(entry["hena"])
+                if 6 in raw_teg:
+                    am_chs[6] = raw_teg[6]
+                elif 31 in am_pro:
+                    am_chs[6] = {idx: am_pro[31][v] for idx, v in enumerate(range(10, 32), 1) if v in am_pro[31]}
+                source_ids.append("henaorth16-80-weahadu")
+            elif cid == "4BAR" and entry.get("hena"):
+                raw_4bar_am = load_henaorth16_book(entry["hena"])
+                # Map EOTC 5-ch Terefe Baruch cleanly across the 9 Ethiopic chapters
+                m_am = {
+                    1: [raw_4bar_am.get(1, {}).get(i, "") for i in range(1, 19)],
+                    2: [raw_4bar_am.get(1, {}).get(i, "") for i in range(19, 30)],
+                    3: [raw_4bar_am.get(1, {}).get(30, "")] + [raw_4bar_am.get(2, {}).get(i, "") for i in range(1, 16)],
+                    4: [raw_4bar_am.get(2, {}).get(i, "") for i in range(16, 30)],
+                    5: [raw_4bar_am.get(3, {}).get(i, "") for i in sorted(raw_4bar_am.get(3, {}))],
+                    6: [raw_4bar_am.get(4, {}).get(i, "") for i in sorted(raw_4bar_am.get(4, {}))],
+                    7: [raw_4bar_am.get(5, {}).get(i, "") for i in range(1, 25)],
+                    8: [raw_4bar_am.get(5, {}).get(i, "") for i in range(25, 36)],
+                    9: [raw_4bar_am.get(5, {}).get(i, "") for i in range(36, 63)],
+                }
+                for ch_k, lst in m_am.items():
+                    vs = {i: t for i, t in enumerate([clean_text(x) for x in lst if clean_text(x)], 1)}
+                    if vs:
+                        am_chs[ch_k] = vs
+                source_ids.append("henaorth16-80-weahadu")
+            elif cid == "MYSHE":
+                raw_clm = load_henaorth16_book("82-1_celement.json")
+                # Partition Ethiopic Qalementos Amharic chapters cleanly onto MysHE 1..7
+                c_groups = {
+                    1: [1, 2, 3, 4, 5],
+                    2: [6],
+                    3: [7],
+                    4: [8, 9],
+                    5: [12],
+                    6: [10],
+                    7: [11],
+                }
+                for mc, src_list in c_groups.items():
+                    combined_v = [raw_clm[sc][vn] for sc in src_list if sc in raw_clm for vn in sorted(raw_clm[sc])]
+                    target_k = len(en_chs.get(mc, {})) or len(combined_v)
+                    if combined_v:
+                        am_chs[mc] = align_list_to_target_count(combined_v, target_k)
+                source_ids.append("henaorth16-80-weahadu")
             elif cid == "2ES" and entry.get("hena"):
                 raw_2es_am = load_henaorth16_book(entry["hena"])
-                # Map EOTC 13-ch Ezra Sutuel (1..13) cleanly onto canonical 2ES chapters 3..14
-                # (EOTC ch 5+6 correspond to WEBBE 2ES ch 7:1-69 and ch 7:70-138).
                 for src_c, dst_c in [(1, 3), (2, 4), (3, 5), (4, 6), (7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 13), (13, 14)]:
                     if src_c in raw_2es_am:
                         am_chs[dst_c] = raw_2es_am[src_c]
@@ -1566,12 +2228,37 @@ def build_all(profile: str) -> None:
                 if ch7_am:
                     am_chs[7] = ch7_am
                 source_ids.append("henaorth16-80-weahadu")
+            elif cid == "DAN" and "DAN" in amh_books:
+                am_chs = {c: dict(vs) for c, vs in amh_books["DAN"].items()}
+                source_ids.append("helloao-amh-1962")
+            elif cid == "JUB" and entry.get("hena") and "Jub" in cpr_books:
+                raw_jub_am = load_henaorth16_book(entry["hena"])
+                jub_landmarks = [(1, 1), (8, 7), (13, 16), (16, 22), (18, 24), (21, 30), (24, 34), (28, 40), (32, 45), (34, 49)]
+                t_cnts = {c: max(len(cpr_books["Jub"][0].get(c, {})), len(en_chs.get(c, {})), 1) for c in range(1, 51)}
+                am_chs, jub_am_map_meta = align_am_chapters_with_anchors(raw_jub_am, cpr_books["Jub"][0], t_cnts, jub_landmarks)
+                source_ids.append("henaorth16-80-weahadu")
+            elif cid == "1EN" and entry.get("hena") and "1En" in cpr_books:
+                raw_en_am = load_henaorth16_book(entry["hena"])
+                en_landmarks = [(1, 1), (11, 37), (21, 72), (25, 76), (28, 83), (33, 89), (35, 93), (41, 106), (42, 108)]
+                t_cnts = {c: max(len(cpr_books["1En"][0].get(c, {})), len(en_chs.get(c, {})), 1) for c in range(1, 109)}
+                am_chs, enoch_am_map_meta = align_am_chapters_with_anchors(raw_en_am, cpr_books["1En"][0], t_cnts, en_landmarks)
+                source_ids.append("henaorth16-80-weahadu")
             elif is_p66 and cid in amh_books:
-                am_chs = amh_books[cid]
+                am_chs = {c: dict(vs) for c, vs in amh_books[cid].items()}
                 source_ids.append("helloao-amh-1962")
             elif entry.get("hena"):
                 am_chs = load_henaorth16_book(entry["hena"])
                 source_ids.append("henaorth16-80-weahadu")
+
+        # Align Harden English paragraphs directly to AM verse count in DID (all 43 Ethiopic chapters)
+        if cid == "DID" and is_full and am_chs and len(en_chs) >= 43:
+            aligned_did_en: dict[int, dict[int, str]] = {}
+            for dc in sorted(am_chs):
+                if dc in en_chs:
+                    raw_p = [en_chs[dc][vn] for vn in sorted(en_chs[dc])]
+                    aligned_did_en[dc] = align_list_to_target_count(raw_p, len(am_chs[dc]))
+            if aligned_did_en:
+                en_chs = aligned_did_en
 
         # Collect Ge'ez + transliteration chapters
         gz_chs: dict[int, dict[int, str]] = {}
@@ -1585,11 +2272,13 @@ def build_all(profile: str) -> None:
                 if "keflemariam-mezmure-dawit" not in source_ids:
                     source_ids.append("keflemariam-mezmure-dawit")
             elif cid == "PS2":
-                if "Ps" in cpr_books:
-                    if 151 in cpr_books["Ps"][0]:
-                        gz_chs = {1: cpr_books["Ps"][0][151]}
-                    if 151 in cpr_books["Ps"][1]:
-                        tr_chs = {1: cpr_books["Ps"][1][151]}
+                if tau_ps151:
+                    gz_chs = {1: tau_ps151}
+                    source_ids.append("tau-biblia-aethiopica")
+                elif "Ps" in cpr_books and 151 in cpr_books["Ps"][0]:
+                    gz_chs = {1: cpr_books["Ps"][0][151]}
+                if "Ps" in cpr_books and 151 in cpr_books["Ps"][1]:
+                    tr_chs = {1: cpr_books["Ps"][1][151]}
                     if "cpradmin-ethiopian-bible" not in source_ids:
                         source_ids.append("cpradmin-ethiopian-bible")
             elif cid == "MAN":
@@ -1605,14 +2294,70 @@ def build_all(profile: str) -> None:
                 if tau_lje:
                     gz_chs = tau_lje
                     source_ids.append("tau-biblia-aethiopica")
+            elif cid == "PRO" and "PRO" in sinq_gz_books:
+                # Remap Septuagint sinq PRO 24..31 -> canonical Hebrew chapter/verse positions
+                p_gz = sinq_gz_books["PRO"]
+                gz_chs = {c: dict(p_gz[c]) for c in range(1, 24) if c in p_gz}
+                # Ch 24: 1..22 from p_gz[24], 23..34 from p_gz[25][12..24]
+                ch24 = {v: p_gz[24][v] for v in range(1, 23) if v in p_gz.get(24, {})}
+                for offset, sv in enumerate(range(12, 25), 23):
+                    if sv in p_gz.get(25, {}):
+                        ch24[offset] = p_gz[25][sv]
+                if ch24:
+                    gz_chs[24] = ch24
+                if 27 in p_gz:
+                    gz_chs[25] = dict(p_gz[27])
+                if 28 in p_gz:
+                    gz_chs[26] = dict(p_gz[28])
+                if 29 in p_gz:
+                    gz_chs[27] = dict(p_gz[29])
+                if 30 in p_gz:
+                    gz_chs[28] = dict(p_gz[30])
+                if 31 in p_gz:
+                    ch29 = {v: p_gz[31][v] for v in range(1, 27) if v in p_gz[31]}
+                    if 25 in ch29 and len(am_chs.get(29, {})) >= 27:
+                        pass
+                    gz_chs[29] = ch29
+                # Ch 30: p_gz[24][27..29] -> 1..3; p_gz[25][1..11] -> 4..14; p_gz[26][1..19] -> 15..33
+                ch30: dict[int, str] = {}
+                for dst_v, sv in [(1, 27), (2, 28), (3, 29)]:
+                    if sv in p_gz.get(24, {}):
+                        ch30[dst_v] = p_gz[24][sv]
+                for dst_v, sv in enumerate(range(1, 12), 4):
+                    if sv in p_gz.get(25, {}):
+                        ch30[dst_v] = p_gz[25][sv]
+                for dst_v, sv in enumerate(range(1, 20), 15):
+                    if sv in p_gz.get(26, {}):
+                        ch30[dst_v] = p_gz[26][sv]
+                if ch30:
+                    gz_chs[30] = ch30
+                # Ch 31: p_gz[26][20..28] -> 1..9; p_gz[31][27..46] -> 10..29
+                ch31: dict[int, str] = {}
+                for dst_v, sv in enumerate(range(20, 29), 1):
+                    if sv in p_gz.get(26, {}):
+                        ch31[dst_v] = p_gz[26][sv]
+                for dst_v, sv in enumerate(sorted(k for k in p_gz.get(31, {}) if k >= 27), 10):
+                    ch31[dst_v] = p_gz[31][sv]
+                if ch31:
+                    gz_chs[31] = ch31
+                source_ids.append("sinq-gez")
+            elif cid == "DAN" and "DAN" in sinq_gz_books:
+                # Strip Song of Three Youths insertion (v24..90) from canonical protocanonical Daniel ch 3
+                gz_chs = {c: dict(vs) for c, vs in sinq_gz_books["DAN"].items()}
+                if 3 in gz_chs:
+                    d3 = gz_chs[3]
+                    cleaned_d3 = {v: d3[v] for v in range(1, 24) if v in d3}
+                    for off, old_v in enumerate(range(91, 101), 24):
+                        if old_v in d3:
+                            cleaned_d3[off] = d3[old_v]
+                    gz_chs[3] = cleaned_d3
+                source_ids.append("sinq-gez")
             elif is_p66 and cid in sinq_gz_books:
                 gz_chs = {c: dict(vs) for c, vs in sinq_gz_books[cid].items()}
                 source_ids.append("sinq-gez")
-                # Fill missing Ge'ez verses in EXO & 1KI from Tau Biblia Aethiopica
                 if cid == "EXO" and tau_exo:
                     for tc, tvs in tau_exo.items():
                         if tc == 11:
-                            # sinq 02_exodus.json mis-numbered ch 11 verses as 39..41; replace cleanly
                             gz_chs[11] = dict(tvs)
                         else:
                             dest = gz_chs.setdefault(tc, {})
@@ -1635,37 +2380,102 @@ def build_all(profile: str) -> None:
                     tr_chs = {c: v for c, v in cpr_books["Ezra"][1].items() if 1 <= c <= 10}
             elif cid == "TEG" and "PRO" in sinq_gz_books:
                 p_gz = sinq_gz_books["PRO"]
-                for offset, sc in enumerate(range(25, 30), 1):
+                for offset, sc in [(1, 27), (2, 28), (3, 29), (4, 30)]:
                     if sc in p_gz:
-                        gz_chs[offset] = p_gz[sc]
-                c30 = dict(p_gz.get(30, {}))
-                c31 = p_gz.get(31, {})
-                if c31:
-                    base_n = max(c30) if c30 else 0
-                    for kv, tv in c31.items():
-                        c30[base_n + kv] = tv
-                if c30:
-                    gz_chs[6] = c30
+                        gz_chs[offset] = dict(p_gz[sc])
+                if 31 in p_gz:
+                    gz_chs[5] = {v: p_gz[31][v] for v in range(1, 27) if v in p_gz[31]}
+                    gz_chs[6] = {idx: p_gz[31][v] for idx, v in enumerate(sorted(k for k in p_gz[31] if k >= 27), 1)}
                 source_ids.append("sinq-gez")
+            elif cid == "ESG" and "Esth" in cpr_books:
+                # Reconcile 13-ch cpradmin Esth onto 11 EOTC/Septuagint chapters (combining 1+2->1, 9+10->8, 11->9, 12->10, 13->11)
+                raw_g, raw_t, _ = cpr_books["Esth"]
+                def merge_est(chs_list: list[int], src_map: dict[int, dict[int, str]]) -> dict[int, str]:
+                    items = [src_map[sc][vn] for sc in chs_list if sc in src_map for vn in sorted(src_map[sc])]
+                    return {i: t for i, t in enumerate(items, 1)}
+                esg_groups = {
+                    1: [1, 2], 2: [3], 3: [4], 4: [5], 5: [6], 6: [7], 7: [8],
+                    8: [9, 10], 9: [11], 10: [12], 11: [13],
+                }
+                for dc, sl in esg_groups.items():
+                    mg = merge_est(sl, raw_g)
+                    if mg:
+                        if dc == 11 and len(mg) > 1:
+                            mg = {1: clean_text(" ".join(mg.values()))}
+                        gz_chs[dc] = mg
+                    mt = merge_est(sl, raw_t)
+                    if mt:
+                        tr_chs[dc] = mt
+                source_ids.append("cpradmin-ethiopian-bible")
+            elif cid == "TEACH" and teach_gz_full:
+                gz_chs = teach_gz_full
+                source_ids.append("sinq-seatat-tehmherte")
             elif cpr_spec == "Ezra:11-13" and "Ezra" in cpr_books:
                 raw_g, raw_t, _ = cpr_books["Ezra"]
-                # cpradmin Ezra ch 11..13 corresponds directly to canonical 2 Esdras ch 12..14
                 gz_chs = {c + 1: raw_g[c] for c in (11, 12, 13) if c in raw_g}
                 tr_chs = {c + 1: raw_t[c] for c in (11, 12, 13) if c in raw_t}
                 if gz_chs and "cpradmin-ethiopian-bible" not in source_ids:
                     source_ids.append("cpradmin-ethiopian-bible")
             elif cpr_spec == "ApEz" and "ApEz" in cpr_books:
-                # ApEz ch 2..10 maps cleanly to 1..9 EZK/1ES
                 raw_g, raw_t, _ = cpr_books["ApEz"]
                 gz_chs = {c - 1: v for c, v in sorted(raw_g.items()) if c >= 2}
                 tr_chs = {c - 1: v for c, v in sorted(raw_t.items()) if c >= 2}
                 if gz_chs and "cpradmin-ethiopian-bible" not in source_ids:
                     source_ids.append("cpradmin-ethiopian-bible")
             elif cpr_spec and cpr_spec in cpr_books:
-                gz_chs = cpr_books[cpr_spec][0]
-                tr_chs = cpr_books[cpr_spec][1]
+                gz_chs = {c: dict(vs) for c, vs in cpr_books[cpr_spec][0].items()}
+                tr_chs = {c: dict(vs) for c, vs in cpr_books[cpr_spec][1].items()}
+                if cid == "SIR" and tau_sir:
+                    for sc, svs in tau_sir.items():
+                        dest = gz_chs.setdefault(sc, {})
+                        for vn, vt in svs.items():
+                            if vn not in dest:
+                                dest[vn] = vt
+                    source_ids.append("tau-biblia-aethiopica")
                 if gz_chs and "cpradmin-ethiopian-bible" not in source_ids:
                     source_ids.append("cpradmin-ethiopian-bible")
+
+        # Post-process single-blob Ge'ez/EN multi-sentence chapters so every verse row has aligned text
+        if cid == "4BAR" and is_full:
+            for cnum in sorted(am_chs):
+                target_n = len(am_chs[cnum])
+                if len(gz_chs.get(cnum, {})) == 1 and 1 in gz_chs[cnum]:
+                    blob_g = re.sub(r"^ክፍል\s+[፩-፺]+\s*።?\s*", "", gz_chs[cnum][1]).strip()
+                    parts_g = split_text_into_n_parts(blob_g, target_n, is_geez=True)
+                    if parts_g:
+                        gz_chs[cnum] = {i: t for i, t in enumerate(parts_g, 1)}
+                if len(en_chs.get(cnum, {})) == 1 and 1 in en_chs[cnum]:
+                    blob_e = re.sub(r"\s+\d+\s*$", "", en_chs[cnum][1]).strip()
+                    parts_e = split_text_into_n_parts(blob_e, target_n, is_geez=False)
+                    if parts_e:
+                        en_chs[cnum] = {i: t for i, t in enumerate(parts_e, 1)}
+        elif cid == "DAG" and is_full:
+            for cnum in (13, 14):
+                target_n = max(len(am_chs.get(cnum, {})), len(en_chs.get(cnum, {})))
+                if cnum in gz_chs and len(gz_chs[cnum]) < target_n // 2:
+                    joined_g = " ".join(gz_chs[cnum][v] for v in sorted(gz_chs[cnum]))
+                    parts_g = split_text_into_n_parts(joined_g, target_n, is_geez=True)
+                    if parts_g:
+                        gz_chs[cnum] = {i: t for i, t in enumerate(parts_g, 1)}
+        elif cid == "1CLM" and is_full:
+            for cnum, gmap in list(gz_chs.items()):
+                if len(gmap) == 1 and 1 in gmap and cnum in en_chs and len(en_chs[cnum]) > 1:
+                    parts_g = split_text_into_n_parts(gmap[1], len(en_chs[cnum]), is_geez=True)
+                    if parts_g:
+                        gz_chs[cnum] = {i: t for i, t in enumerate(parts_g, 1)}
+
+        # Fill Protocanonical BSB omitted bracketed verses (MAT 17:21, 18:11, 23:14, MRK, REV 12:18, etc.) from WEBBE
+        if is_p66 and cid in webbe_books:
+            web_b = webbe_books[cid]
+            patched = False
+            for cnum, wvs in web_b.items():
+                all_v = set(am_chs.get(cnum, {})) | set(gz_chs.get(cnum, {}))
+                for vnum in all_v:
+                    if vnum in wvs and (cnum not in en_chs or vnum not in en_chs[cnum]):
+                        en_chs.setdefault(cnum, {})[vnum] = wvs[vnum]
+                        patched = True
+            if patched and "ebible-eng-webbe" not in source_ids:
+                source_ids.append("ebible-eng-webbe")
 
         all_chapters = sorted(set(en_chs) | set(am_chs) | set(gz_chs))
         if not all_chapters:
@@ -1725,23 +2535,64 @@ def build_all(profile: str) -> None:
                     "url": f"https://ebible.org/eng-webbe/mp3/{mp3_file}",
                     "format": "mp3",
                 })
+                if cid == "BAR" and cnum in bar_ia_urls:
+                    tracks.append({
+                        "lang": "en",
+                        "tier": "human",
+                        "provider": "LibriVox (Public Domain)",
+                        "title": f"Baruch {cnum} (LibriVox)",
+                        "url": bar_ia_urls[cnum],
+                        "format": "mp3",
+                    })
+                elif cid == "LJE" and 6 in bar_ia_urls:
+                    tracks.append({
+                        "lang": "en",
+                        "tier": "human",
+                        "provider": "LibriVox (Public Domain)",
+                        "title": "Letter of Jeremiah (LibriVox)",
+                        "url": bar_ia_urls[6],
+                        "format": "mp3",
+                    })
+                elif cid == "MAN" and man_ia_url:
+                    tracks.append({
+                        "lang": "en",
+                        "tier": "human",
+                        "provider": "LibriVox (Public Domain)",
+                        "title": "Prayer of Manasseh (LibriVox)",
+                        "url": man_ia_url,
+                        "format": "mp3",
+                    })
                 en_audio_chs += 1
                 en_audio_tier = "human"
                 en_audio_prov = "eBible eng-webbe (Public Domain)"
-            elif cid == "TEG" and (24 + cnum) in webbe_mp3s.get("PRO", {}) and cnum <= 6:
-                # TEG ch 1-6 corresponds to Proverbs 25-30 audio
-                mp3_file = webbe_mp3s["PRO"][24 + cnum]
+            elif cid == "ESG" and cnum == 11 and 10 in webbe_book_mp3s:
+                mp3_file = webbe_book_mp3s[10]
                 tracks.append({
                     "lang": "en",
                     "tier": "human",
                     "provider": "eBible eng-webbe (Public Domain)",
-                    "title": f"{entry['en']} {cnum} (Proverbs {24 + cnum})",
+                    "title": "Greek Esther Colophon (WEBBE Ch 10)",
                     "url": f"https://ebible.org/eng-webbe/mp3/{mp3_file}",
                     "format": "mp3",
                 })
                 en_audio_chs += 1
                 en_audio_tier = "human"
                 en_audio_prov = "eBible eng-webbe (Public Domain)"
+            elif cid == "TEG" and cnum <= 6:
+                pro_ch = 24 + cnum if cnum <= 5 else 31
+                mp3_file = webbe_mp3s.get("PRO", {}).get(pro_ch)
+                if mp3_file:
+                    tracks.append({
+                        "lang": "en",
+                        "tier": "human",
+                        "provider": "eBible eng-webbe (Public Domain)",
+                        "title": f"{entry['en']} {cnum} (Proverbs {pro_ch})",
+                        "url": f"https://ebible.org/eng-webbe/mp3/{mp3_file}",
+                        "format": "mp3",
+                    })
+                    en_audio_chs += 1
+                    en_audio_tier = "human"
+                    en_audio_prov = "eBible eng-webbe (Public Domain)"
             elif cid == "JUB" and 1 <= cnum <= len(jub_audio_urls):
                 tracks.append({
                     "lang": "en",
@@ -1754,18 +2605,28 @@ def build_all(profile: str) -> None:
                 en_audio_chs += 1
                 en_audio_tier = "human"
                 en_audio_prov = "LibriVox (Public Domain)"
-            elif cid == "1EN" and 1 <= cnum <= len(enoch_audio_urls):
+            elif cid == "1EN" and cnum in enoch_audio_1812:
+                u_en, lbl_en = enoch_audio_1812[cnum]
                 tracks.append({
                     "lang": "en",
                     "tier": "human",
-                    "provider": "Internet Archive Audio",
-                    "title": f"1 Enoch Part {cnum} (Archive.org)",
-                    "url": enoch_audio_urls[cnum - 1],
+                    "provider": "LibriVox (Public Domain)",
+                    "title": lbl_en,
+                    "url": u_en,
                     "format": "mp3",
                 })
+                if 1 <= cnum <= len(enoch_audio_urls):
+                    tracks.append({
+                        "lang": "en",
+                        "tier": "human",
+                        "provider": "Internet Archive Audio",
+                        "title": f"1 Enoch Part {cnum} (Archive.org)",
+                        "url": enoch_audio_urls[cnum - 1],
+                        "format": "mp3",
+                    })
                 en_audio_chs += 1
                 en_audio_tier = "human"
-                en_audio_prov = "Internet Archive Audio"
+                en_audio_prov = "LibriVox (Public Domain)"
             elif cid == "1CLM" and cnum <= 65 and clement_audio_ranges:
                 match = next(((s, e, u, t) for s, e, u, t in clement_audio_ranges if s <= cnum <= e), None)
                 if match:
@@ -1784,13 +2645,13 @@ def build_all(profile: str) -> None:
                 tracks.append({
                     "lang": "en",
                     "tier": "tts",
-                    "provider": "Azure/GCP Neural TTS (Tier 2)",
-                    "title": f"{entry['en']} {cnum} (AI Read-Aloud)",
+                    "provider": "Read-Aloud (Browser + Offline Voice)",
+                    "title": f"{entry['en']} {cnum} (Read-Aloud)",
                     "format": "mp3",
                 })
                 if en_audio_tier == "none":
                     en_audio_tier = "tts"
-                    en_audio_prov = "Azure/GCP Neural TTS (Tier 2)"
+                    en_audio_prov = "Read-Aloud (Browser + Offline Voice)"
 
             # Amharic Audio
             if is_full and cnum in am_chs:
@@ -1823,13 +2684,13 @@ def build_all(profile: str) -> None:
                     tracks.append({
                         "lang": "am",
                         "tier": "tts",
-                        "provider": "Azure am-ET-MekdesNeural (Tier 2)",
-                        "title": f"{entry['am']} {cnum} (AI Read-Aloud)",
+                        "provider": "Offline Amharic Read-Aloud (WASM)",
+                        "title": f"{entry['am']} {cnum} (Read-Aloud)",
                         "format": "mp3",
                     })
                     if am_audio_tier == "none":
                         am_audio_tier = "tts"
-                        am_audio_prov = "Azure am-ET-MekdesNeural (Tier 2)"
+                        am_audio_prov = "Offline Amharic Read-Aloud (WASM)"
 
             # Ge'ez Audio (Tier 3 honest Text Only — NEVER synthesized!)
             if is_full and cnum in gz_chs:
@@ -1890,10 +2751,10 @@ def build_all(profile: str) -> None:
         stats["books"] += 1
 
     print("Building crosswalks...")
-    build_crosswalks(profile)
+    build_crosswalks(profile, enoch_am_map_meta, jub_am_map_meta)
 
     print("Building liturgy...")
-    liturgy_catalog = build_liturgy(profile)
+    liturgy_catalog = build_liturgy(profile, bsb_books.get("PSA", {}), kef_en, kef_am, kef_gz)
 
     manifest = {
         "version": "1.0.0",

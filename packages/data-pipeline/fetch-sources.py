@@ -56,6 +56,11 @@ HTTP_ASSETS = [
         "https://archive.org/metadata/book_jubilees_2108_librivox/files",
     ),
     ("ia/bookofenoch_201912_files.json", "https://archive.org/metadata/bookofenoch_201912/files"),
+    ("ia/bookofenoch_1812_librivox_files.json", "https://archive.org/metadata/bookofenoch_1812_librivox/files"),
+    ("ia/baruch_drv_0806_librivox_files.json", "https://archive.org/metadata/baruch_drv_0806_librivox/files"),
+    ("ia/prayer_manasseh_ss_librivox_files.json", "https://archive.org/metadata/prayer_manasseh_ss_librivox/files"),
+    ("ia/ethiopic_clement.pdf", "https://archive.org/download/ethiopic-clement/Ethiopic%20Clement.pdf"),
+    ("ia/harden_ethiopic_didascalia_1920.txt", "https://archive.org/download/cu31924096083336/cu31924096083336_djvu.txt"),
     ("ia/1clement_2610_files.json", "https://archive.org/metadata/thefirstepistleofclementtothecorinthian_2610_librivox/files"),
     ("wikisource/1_meqabyan.json", "https://en.wikisource.org/w/api.php?action=parse&page=Translation:1_Meqabyan&prop=text&format=json"),
     ("pseudepigrapha/enoch.htm", "https://www.pseudepigrapha.com/pseudepigrapha/enoch.htm"),
@@ -71,7 +76,11 @@ HTTP_ASSETS = [
     ("tau/biblia.html", "https://www.tau.ac.il/~hacohen/Biblia.html"),
     ("tau/ntbiblia.html", "https://www.tau.ac.il/~hacohen/NTBiblia.html"),
     ("tau/epj.html", "https://www.tau.ac.il/~hacohen/Apocryphi/EpJ.html"),
+    ("tau/ps151.html", "https://www.tau.ac.il/~hacohen/Psalm/PsalmNrR%20151.html"),
 ]
+
+for ch in range(1, 52):
+    HTTP_ASSETS.append(("tau/sir_" + str(ch) + ".html", f"https://www.tau.ac.il/~hacohen/Apocryphi/Sir%20{ch}.html"))
 
 for ch in range(1, 6):
     HTTP_ASSETS.append(("tau/bar_" + str(ch) + ".html", f"https://www.tau.ac.il/~hacohen/Apocryphi/Bar%20{ch}.html"))
